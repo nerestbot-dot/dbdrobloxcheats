@@ -1,4 +1,4 @@
--- Район насилия / Violence District: RafSimmonsTeam Full Edition (Polished Box/Chams Visuals + Left SkillCheck + Menu Cursor)
+-- Район насилия / Violence District: RafSimmonsTeam Full Edition (Fixed SkillCheck Timing + loading 1337jr + GitHub 1337 Updater)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
@@ -87,7 +87,7 @@ local Config = {
 
 	ChamsModeIdx = 1,
 	SkillKeyIdx = 1,
-	SkillHitWindow = 26,
+	SkillHitWindow = 16,
 	FillAlpha = 0.62,
 
 	AntiHitRadius = 15,
@@ -101,10 +101,18 @@ local Config = {
 
 	SmartRepairPauseDist = 18,
 	PickupRadius = 9,
-	SkillCheckCooldown = 0.22,
+	SkillCheckCooldown = 0.28,
 	MaxGenHighlights = 10,
 	MaxMapHighlights = 12,
 	MaxScanNodes = 1800,
+}
+
+local GitHubUpdater = {
+	Version = "1.4.0",
+	ScriptUrl = "https://raw.githubusercontent.com/nerestbot-dot/dbdrobloxcheats/main/1337",
+	VersionUrl = "",
+	AutoCheckOnLoad = false,
+	Checking = false,
 }
 
 local SurvivorVisuals = {}
@@ -125,6 +133,7 @@ local MemoryConfigs = {
 }
 
 local MenuGui = nil
+local LoaderGui = nil
 local EspOverlayGui = nil
 local MainWindow = nil
 local HackerLabel = nil
@@ -141,6 +150,7 @@ local lastAttack = 0
 local lastSkillHit = 0
 local lastPickupTick = 0
 local prevNeedleAngle = nil
+local prevNeedleTime = nil
 local isHoldingRepair = false
 local pulsePhase = 0
 
@@ -190,6 +200,76 @@ local function setCfgStatus(msg)
 			CfgStatusLabel.Text = "Status: " .. tostring(msg)
 		end)
 	end
+end
+
+local function showLoadingScreen(durationSec, customLabel)
+	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return
+	end
+
+	safeDestroy(pg:FindFirstChild("RafSimmonsTeam_Loader"))
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "RafSimmonsTeam_Loader"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 25
+	gui.Parent = pg
+	LoaderGui = gui
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromOffset(260, 74)
+	card.Position = UDim2.new(0.5, -130, 0.5, -37)
+	card.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+	card.BorderSizePixel = 0
+	card.Parent = gui
+	addCorner(card, 7)
+	addStroke(card, Color3.fromRGB(45, 135, 255), 1.2, 0.15)
+
+	local baseTitle = customLabel or "loading 1337jr"
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -24, 0, 24)
+	title.Position = UDim2.fromOffset(12, 12)
+	title.BackgroundTransparency = 1
+	title.Text = baseTitle
+	title.TextColor3 = Color3.fromRGB(235, 242, 255)
+	title.Font = Enum.Font.Code
+	title.TextSize = 14
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Parent = card
+
+	local track = Instance.new("Frame")
+	track.Size = UDim2.new(1, -24, 0, 6)
+	track.Position = UDim2.fromOffset(12, 46)
+	track.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
+	track.BorderSizePixel = 0
+	track.Parent = card
+	addCorner(track, 3)
+
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.fromScale(0.08, 1)
+	bar.BackgroundColor3 = Color3.fromRGB(45, 135, 255)
+	bar.BorderSizePixel = 0
+	bar.Parent = track
+	addCorner(bar, 3)
+
+	local steps = 12
+	local stepDelay = math.max(0.02, (durationSec or 0.55) / steps)
+	for i = 1, steps do
+		if not ScriptAlive then
+			break
+		end
+		local pct = i / steps
+		pcall(function()
+			bar.Size = UDim2.fromScale(pct, 1)
+			title.Text = baseTitle .. string.rep(".", (i % 3) + 1)
+		end)
+		task.wait(stepDelay)
+	end
+
+	safeDestroy(LoaderGui)
+	LoaderGui = nil
 end
 
 local function getCurrentChamsStyle()
@@ -696,7 +776,7 @@ local function refreshAllVisuals()
 	end
 end
 
--- Обновлённый Auto SkillCheck (под левую метку / белую и чёрную шкалу)
+-- Auto SkillCheck (точный момент входа стрелки в левую шкалу)
 local function normAngle(deg)
 	local a = deg % 360
 	if a < 0 then
@@ -795,8 +875,7 @@ local function findSkillArcAngle(ringObj, ptrObj, centerPos)
 				local dist = delta.Magnitude
 				local score = 0
 
-				-- Приоритет левому сегменту, где находится белая/чёрная шкала
-				if delta.X < -8 and dist >= 18 and dist <= 120 then
+				if delta.X < -10 and dist >= 18 and dist <= 120 then
 					score += 4
 				end
 
@@ -853,6 +932,7 @@ end
 local function tickAutoSkillCheck()
 	if not State.AutoSkillCheck then
 		prevNeedleAngle = nil
+		prevNeedleTime = nil
 		return
 	end
 	local now = os.clock()
@@ -871,6 +951,9 @@ local function tickAutoSkillCheck()
 	for _, rootGui in ipairs(collectSkillRoots()) do
 		for _, desc in ipairs(rootGui:GetDescendants()) do
 			if MenuGui and (desc == MenuGui or desc:IsDescendantOf(MenuGui)) then
+				continue
+			end
+			if LoaderGui and (desc == LoaderGui or desc:IsDescendantOf(LoaderGui)) then
 				continue
 			end
 			if EspOverlayGui and (desc == EspOverlayGui or desc:IsDescendantOf(EspOverlayGui)) then
@@ -901,6 +984,7 @@ local function tickAutoSkillCheck()
 
 	if not ptrElem then
 		prevNeedleAngle = nil
+		prevNeedleTime = nil
 		return
 	end
 
@@ -911,27 +995,31 @@ local function tickAutoSkillCheck()
 	end
 
 	local targetAngle = findSkillArcAngle(ringElem, ptrElem, ringCenter)
-	local hitWindow = math.clamp(Config.SkillHitWindow or 26, 10, 55)
+	local hitWindow = math.clamp(Config.SkillHitWindow or 16, 8, 45)
 
-	local diffNow = angleDiff(curAngle, targetAngle)
-	local crossed = false
-	if prevNeedleAngle ~= nil then
-		local step = angleDiff(curAngle, prevNeedleAngle)
-		if step < 100 then
-			local dPrev = angleDiff(prevNeedleAngle, targetAngle)
-			if diffNow <= hitWindow or (dPrev <= hitWindow + 10 and diffNow <= hitWindow + 10) then
-				crossed = true
+	-- Небольшое упреждение только если стрелка летит быстро
+	local checkAngle = curAngle
+	if prevNeedleAngle ~= nil and prevNeedleTime ~= nil then
+		local dt = now - prevNeedleTime
+		if dt > 0.005 and dt < 0.25 then
+			local deltaSigned = ((curAngle - prevNeedleAngle + 180) % 360) - 180
+			if math.abs(deltaSigned) < 90 then
+				local angVel = deltaSigned / dt
+				checkAngle = normAngle(curAngle + (angVel * 0.02))
 			end
 		end
 	end
 
 	prevNeedleAngle = curAngle
+	prevNeedleTime = now
 
-	if diffNow <= hitWindow or crossed then
+	local diffNow = angleDiff(checkAngle, targetAngle)
+	if diffNow <= hitWindow then
 		lastSkillHit = now
 		prevNeedleAngle = nil
+		prevNeedleTime = nil
 		sendSkillInput()
-		setCfgStatus(string.format("SkillCheck HIT [%s] cur=%.0f arc=%.0f", (SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space).Name, curAngle, targetAngle))
+		setCfgStatus(string.format("SkillCheck HIT [%s] ang=%.0f arc=%.0f", (SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space).Name, checkAngle, targetAngle))
 	end
 end
 
@@ -1274,6 +1362,7 @@ local function unloadScript()
 	clearVisualTable(MapObjVisuals)
 	clearVisualTable(BloodVisuals)
 	safeDestroy(MenuGui)
+	safeDestroy(LoaderGui)
 	safeDestroy(EspOverlayGui)
 	for _, conn in ipairs(Connections) do
 		pcall(function()
@@ -1281,6 +1370,75 @@ local function unloadScript()
 		end)
 	end
 	table.clear(Connections)
+end
+
+-- Ручное обновление через GitHub (1337) по кнопке CHECK UPDATE
+local function withCacheBust(url)
+	local sep = string.find(url, "?", 1, true) and "&" or "?"
+	return url .. sep .. "cb=" .. tostring(os.clock())
+end
+
+local function fetchGitHubRaw(url)
+	if typeof(url) ~= "string" or url == "" then
+		return false, "URL empty"
+	end
+
+	local ok, body = pcall(function()
+		return game:HttpGet(withCacheBust(url), true)
+	end)
+
+	if not ok or typeof(body) ~= "string" or #body < 2 then
+		return false, "GitHub fetch failed"
+	end
+
+	local head = string.sub(string.lower(body), 1, 120)
+	if string.find(head, "<!doctype html", 1, true) or string.find(head, "<html", 1, true) then
+		return false, "Got HTML instead of raw"
+	end
+
+	return true, body
+end
+
+local function checkGitHubUpdate()
+	if GitHubUpdater.Checking then
+		return false, "Busy"
+	end
+	GitHubUpdater.Checking = true
+	setCfgStatus("GitHub: fetching 1337...")
+
+	local sOk, codeOrErr = fetchGitHubRaw(GitHubUpdater.ScriptUrl)
+	if not sOk then
+		GitHubUpdater.Checking = false
+		setCfgStatus("GitHub: " .. tostring(codeOrErr))
+		return false, codeOrErr
+	end
+
+	local loaderFn = (typeof(loadstring) == "function" and loadstring) or (typeof(load) == "function" and load) or nil
+	if not loaderFn then
+		GitHubUpdater.Checking = false
+		setCfgStatus("GitHub: no loadstring")
+		return false, "No loadstring"
+	end
+
+	local compiled, compErr = loaderFn(codeOrErr)
+	if typeof(compiled) ~= "function" then
+		GitHubUpdater.Checking = false
+		setCfgStatus("GitHub err: " .. tostring(compErr))
+		return false, compErr
+	end
+
+	setCfgStatus("GitHub: loading 1337...")
+	GitHubUpdater.Checking = false
+
+	unloadScript()
+
+	local runOk, runErr = pcall(compiled)
+	if not runOk then
+		warn("[RafSimmonsTeam GitHub Updater] Run error:", runErr)
+		return false, runErr
+	end
+
+	return true, "Updated"
 end
 
 local function sanitizeCfgName(raw)
@@ -1451,6 +1609,7 @@ local function createMenu()
 	main.Position = UDim2.fromOffset(55, 130)
 	main.BackgroundColor3 = Color3.fromRGB(15, 17, 22)
 	main.BorderSizePixel = 0
+	main.Visible = true
 	main.Parent = gui
 	addCorner(main, 8)
 	addStroke(main, Color3.fromRGB(36, 42, 54), 1.2, 0.05)
@@ -1525,7 +1684,6 @@ local function createMenu()
 	keyInfo.TextXAlignment = Enum.TextXAlignment.Right
 	keyInfo.Parent = topHeader
 
-	-- Курсор-указатель для навигации и выбора функций в меню
 	local menuCursor = Instance.new("TextLabel")
 	menuCursor.Name = "MenuSelectorCursor"
 	menuCursor.Size = UDim2.fromOffset(14, 18)
@@ -2075,7 +2233,7 @@ local function createMenu()
 
 	addMidnightCheckbox(survLeft, "Auto SkillCheck", 40, "AutoSkillCheck", nil, nil)
 	addSkillKeySelector(survLeft, 70)
-	addMidnightSlider(survLeft, "Hit Window (deg)", 104, 10, 55, "SkillHitWindow", 0, nil)
+	addMidnightSlider(survLeft, "Hit Window (deg)", 104, 8, 45, "SkillHitWindow", 0, nil)
 	addMidnightCheckbox(survLeft, "Smart Auto Repair", 148, "SmartRepair", nil, nil)
 	addMidnightSlider(survLeft, "Terror Pause Dist", 180, 10, 32, "SmartRepairPauseDist", 0, nil)
 
@@ -2095,7 +2253,7 @@ local function createMenu()
 	addMidnightSlider(killRight, "Interact Radius", 74, 5, 15, "PickupRadius", 1, nil)
 
 	-- Вкладка 4: Configs & Binds
-	local cfgLeft = createCard(cfgPage, "Cloud / Memory Configs", 0, 0, 0.5, -5)
+	local cfgLeft = createCard(cfgPage, "Configs & GitHub Update", 0, 0, 0.5, -5)
 	local cfgRight = createCard(cfgPage, "Keybinds & Panic Unload", 0.5, 5, 0.5, -5)
 
 	local nameBox = Instance.new("TextBox")
@@ -2116,7 +2274,7 @@ local function createMenu()
 	local function makeCfgBtn(txt, xScale, xOff, wScale, wOff, bg, cb)
 		local b = Instance.new("TextButton")
 		b.Size = UDim2.new(wScale, wOff, 0, 28)
-		b.Position = UDim2.new(xScale, xOff, 0, 82)
+		b.Position = UDim2.new(xScale, xOff, 0, 80)
 		b.BackgroundColor3 = bg
 		b.BorderSizePixel = 0
 		b.Text = txt
@@ -2126,10 +2284,10 @@ local function createMenu()
 		b.Parent = cfgLeft
 		addCorner(b, 5)
 		b.MouseEnter:Connect(function()
-			setCursorOnRow(b, 82, cfgLeft)
+			setCursorOnRow(b, 80, cfgLeft)
 		end)
 		b.MouseButton1Click:Connect(function()
-			setCursorOnRow(b, 82, cfgLeft)
+			setCursorOnRow(b, 80, cfgLeft)
 			cb()
 		end)
 	end
@@ -2155,11 +2313,33 @@ local function createMenu()
 		setCfgStatus("Deleted [" .. n .. "]")
 	end)
 
+	local checkUpdateBtn = Instance.new("TextButton")
+	checkUpdateBtn.Size = UDim2.new(1, -24, 0, 28)
+	checkUpdateBtn.Position = UDim2.fromOffset(12, 116)
+	checkUpdateBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
+	checkUpdateBtn.BorderSizePixel = 0
+	checkUpdateBtn.Text = "☁  CHECK UPDATE (1337)"
+	checkUpdateBtn.TextColor3 = Color3.fromRGB(220, 232, 255)
+	checkUpdateBtn.Font = Enum.Font.GothamBold
+	checkUpdateBtn.TextSize = 11
+	checkUpdateBtn.Parent = cfgLeft
+	addCorner(checkUpdateBtn, 5)
+	addStroke(checkUpdateBtn, Color3.fromRGB(45, 135, 255), 1, 0.35)
+	checkUpdateBtn.MouseEnter:Connect(function()
+		setCursorOnRow(checkUpdateBtn, 116, cfgLeft)
+	end)
+	checkUpdateBtn.MouseButton1Click:Connect(function()
+		setCursorOnRow(checkUpdateBtn, 116, cfgLeft)
+		task.spawn(function()
+			checkGitHubUpdate()
+		end)
+	end)
+
 	local cfgStat = Instance.new("TextLabel")
-	cfgStat.Size = UDim2.new(1, -24, 0, 36)
-	cfgStat.Position = UDim2.fromOffset(12, 120)
+	cfgStat.Size = UDim2.new(1, -24, 0, 44)
+	cfgStat.Position = UDim2.fromOffset(12, 152)
 	cfgStat.BackgroundTransparency = 1
-	cfgStat.Text = "Status: Ready (legit / rage)"
+	cfgStat.Text = "Status: Ready (manual 1337)"
 	cfgStat.TextColor3 = Color3.fromRGB(145, 156, 178)
 	cfgStat.Font = Enum.Font.Gotham
 	cfgStat.TextSize = 11
@@ -2197,6 +2377,7 @@ local function createMenu()
 
 	switchTab("Visuals")
 	MenuGui = gui
+	MainWindow.Visible = true
 	refreshAllVisuals()
 end
 
@@ -2282,11 +2463,16 @@ trackConn(RunService.RenderStepped:Connect(function()
 end))
 
 task.spawn(function()
-	task.wait(0.8)
+	showLoadingScreen(0.65, "loading 1337jr")
 	if not ScriptAlive then
 		return
 	end
+
 	pcall(createMenu)
+	if MainWindow then
+		MainWindow.Visible = true
+		refreshAllVisuals()
+	end
 
 	local hue = 0
 	local slowTick = 0
@@ -2326,5 +2512,7 @@ task.spawn(function()
 				tickAutoPickupHook()
 			end
 		end
+	end
+end)
 	end
 end)
