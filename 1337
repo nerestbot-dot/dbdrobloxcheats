@@ -1,4 +1,4 @@
--- Район насилия / Violence District: RafSimmonsTeam Full Edition (Smart Predictive Auto Hit + Swing TP Anti Hit + Persistent Binds + loading 1337jr + GitHub 1337 Updater)
+-- Район насилия / Violence District: RafSimmonsTeam Full Edition (Script User Hat System + Smart Auto Hit + Swing TP Anti Hit + Persistent Binds + loading 1337jr + GitHub 1337 Updater)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
@@ -127,6 +127,9 @@ local State = {
 	RepairHighlight = true,
 	BoxESP = true,
 
+	ScriptUsersHat = true,
+	ShowSelfHat = true,
+
 	AutoSkillCheck = false,
 	SmartRepair = false,
 	AntiHit = false,
@@ -170,6 +173,7 @@ local Config = {
 	MapObjColorIdx = 7,
 	BloodColorIdx = 5,
 	RepairColorIdx = 4,
+	HatColorIdx = 4,
 
 	ChamsModeIdx = 1,
 	SkillKeyIdx = 1,
@@ -197,7 +201,7 @@ local Config = {
 }
 
 local GitHubUpdater = {
-	Version = "1.4.4",
+	Version = "1.4.5",
 	ScriptUrl = "https://raw.githubusercontent.com/nerestbot-dot/dbdrobloxcheats/main/1337",
 	Checking = false,
 }
@@ -207,6 +211,8 @@ local KillerVisuals = {}
 local GenVisuals = {}
 local MapObjVisuals = {}
 local BloodVisuals = {}
+local ScriptUserHats = {}
+local ManualScriptUsers = {}
 
 local CachedGens = {}
 local CachedMapObjs = {}
@@ -215,8 +221,8 @@ local ScannedWorld = false
 
 local SavedLighting = nil
 local MemoryConfigs = {
-	legit = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=false;RepairHighlight=true;BoxESP=true;AutoSkillCheck=true;SmartRepair=false;AntiHit=true;AutoHit=false;AutoPickupHook=false;FPSBoost=true;ChamsModeIdx=1;SkillKeyIdx=1;AntiHitModeIdx=3",
-	rage = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=true;RepairHighlight=true;BoxESP=true;AutoSkillCheck=true;SmartRepair=true;AntiHit=true;AutoHit=true;AutoPickupHook=true;FPSBoost=true;ChamsModeIdx=4;SkillKeyIdx=1;AntiHitModeIdx=3",
+	legit = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=false;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=false;AntiHit=true;AutoHit=false;AutoPickupHook=false;FPSBoost=true;ChamsModeIdx=1;SkillKeyIdx=1;AntiHitModeIdx=3",
+	rage = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=true;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=true;AntiHit=true;AutoHit=true;AutoPickupHook=true;FPSBoost=true;ChamsModeIdx=4;SkillKeyIdx=1;AntiHitModeIdx=3",
 }
 
 local MenuGui = nil
@@ -357,6 +363,285 @@ local function showLoadingScreen(durationSec, customLabel)
 
 	safeDestroy(LoaderGui)
 	LoaderGui = nil
+end
+
+-- Система игроков скрипта и 3D-шляпа соскриптом
+local function announceScriptPresence()
+	pcall(function()
+		LocalPlayer:SetAttribute("RafSimmonsTeam_1337jr", os.clock())
+		if LocalPlayer.Character then
+			LocalPlayer.Character:SetAttribute("RafSimmonsTeam_1337jr", true)
+		end
+	end)
+end
+
+local function isScriptUser(plr)
+	if not plr then
+		return false
+	end
+	if plr == LocalPlayer then
+		return State.ShowSelfHat
+	end
+	if ManualScriptUsers[plr.UserId] then
+		return true
+	end
+	local attrVal = nil
+	pcall(function()
+		attrVal = plr:GetAttribute("RafSimmonsTeam_1337jr")
+	end)
+	if attrVal ~= nil and attrVal ~= false then
+		return true
+	end
+	local char = plr.Character
+	if char then
+		local cAttr = nil
+		pcall(function()
+			cAttr = char:GetAttribute("RafSimmonsTeam_1337jr")
+		end)
+		if cAttr ~= nil and cAttr ~= false then
+			return true
+		end
+		if char:FindFirstChild("RafSimmonsTeam_1337jr") then
+			return true
+		end
+	end
+	return false
+end
+
+local function clearHatEntry(entry)
+	if not entry then
+		return
+	end
+	safeDestroy(entry.Model)
+	safeDestroy(entry.Tag)
+end
+
+local function clearAllScriptHats()
+	for k, entry in pairs(ScriptUserHats) do
+		clearHatEntry(entry)
+		ScriptUserHats[k] = nil
+	end
+end
+
+local function getHatAnchor(char)
+	if not char then
+		return nil, nil
+	end
+	local head = char:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		return head, Vector3.new(0, (head.Size.Y * 0.5) + 0.12, 0)
+	end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root, Vector3.new(0, 2.35, 0)
+	end
+	return nil, nil
+end
+
+local function createStyledHatPart(parentModel, sizeVec, cf, col, mat, transp)
+	local p = Instance.new("Part")
+	p.Name = "HatPiece"
+	p.Size = sizeVec
+	p.CFrame = cf
+	p.Color = col
+	p.Material = mat or Enum.Material.SmoothPlastic
+	p.Transparency = transp or 0
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+	p.CastShadow = false
+	p.Parent = parentModel
+	return p
+end
+
+local function attachScriptHatToPlayer(plr, accentCol)
+	local char = plr and plr.Character
+	if not char or not char.Parent then
+		return
+	end
+	local anchor, offset = getHatAnchor(char)
+	if not anchor then
+		return
+	end
+
+	local existing = ScriptUserHats[plr]
+	if existing and existing.Anchor == anchor and existing.Model and existing.Model.Parent == char then
+		if existing.Crown then
+			pcall(function()
+				existing.Crown.Color = accentCol
+			end)
+		end
+		if existing.Band then
+			pcall(function()
+				existing.Band.Color = accentCol
+			end)
+		end
+		if existing.Stroke then
+			pcall(function()
+				existing.Stroke.Color = accentCol
+			end)
+		end
+		return
+	end
+
+	clearHatEntry(existing)
+
+	local entry = {
+		Anchor = anchor,
+		Model = nil,
+		Tag = nil,
+		Crown = nil,
+		Band = nil,
+		Stroke = nil,
+	}
+
+	pcall(function()
+		local hatModel = Instance.new("Model")
+		hatModel.Name = "RafSimmonsTeam_Hat"
+		hatModel.Parent = char
+
+		local baseCf = anchor.CFrame * CFrame.new(offset)
+
+		-- Поля шляпы
+		local brim = createStyledHatPart(
+			hatModel,
+			Vector3.new(2.15, 0.14, 2.15),
+			baseCf,
+			Color3.fromRGB(18, 20, 26),
+			Enum.Material.SmoothPlastic,
+			0.05
+		)
+		-- Тулья шляпы с акцентным цветом скрипта
+		local crown = createStyledHatPart(
+			hatModel,
+			Vector3.new(1.28, 0.85, 1.28),
+			baseCf * CFrame.new(0, 0.46, 0),
+			accentCol,
+			Enum.Material.Neon,
+			0.18
+		)
+		-- Тёмная лента по низу тульи
+		local band = createStyledHatPart(
+			hatModel,
+			Vector3.new(1.34, 0.18, 1.34),
+			baseCf * CFrame.new(0, 0.14, 0),
+			Color3.fromRGB(15, 17, 22),
+			Enum.Material.SmoothPlastic,
+			0.05
+		)
+
+		local weldBrim = Instance.new("WeldConstraint")
+		weldBrim.Part0 = anchor
+		weldBrim.Part1 = brim
+		weldBrim.Parent = brim
+
+		local weldCrown = Instance.new("WeldConstraint")
+		weldCrown.Part0 = brim
+		weldCrown.Part1 = crown
+		weldCrown.Parent = crown
+
+		local weldBand = Instance.new("WeldConstraint")
+		weldBand.Part0 = brim
+		weldBand.Part1 = band
+		weldBand.Parent = band
+
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "RafSimmonsTeam_HatTag"
+		bb.Adornee = crown
+		bb.Size = UDim2.fromOffset(124, 18)
+		bb.StudsOffset = Vector3.new(0, 0.95, 0)
+		bb.AlwaysOnTop = true
+		bb.ResetOnSpawn = false
+		bb.Parent = crown
+
+		local pill = Instance.new("Frame")
+		pill.Size = UDim2.fromScale(1, 1)
+		pill.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+		pill.BackgroundTransparency = 0.15
+		pill.BorderSizePixel = 0
+		pill.Parent = bb
+		addCorner(pill, 4)
+		entry.Stroke = addStroke(pill, accentCol, 1, 0.1)
+
+		local txt = Instance.new("TextLabel")
+		txt.Size = UDim2.fromScale(1, 1)
+		txt.BackgroundTransparency = 1
+		txt.Text = "1337jr USER"
+		txt.TextColor3 = Color3.fromRGB(235, 244, 255)
+		txt.Font = Enum.Font.Code
+		txt.TextSize = 10
+		txt.Parent = pill
+
+		entry.Model = hatModel
+		entry.Tag = bb
+		entry.Crown = crown
+		entry.Band = band
+	end)
+
+	ScriptUserHats[plr] = entry
+end
+
+local function updateScriptUserHats()
+	if not State.ScriptUsersHat then
+		clearAllScriptHats()
+		return
+	end
+
+	local col = ColorPresets[Config.HatColorIdx] or Color3.fromRGB(45, 135, 255)
+	for plr, entry in pairs(ScriptUserHats) do
+		if not plr or not plr.Parent or not isScriptUser(plr) or not plr.Character or not plr.Character.Parent then
+			clearHatEntry(entry)
+			ScriptUserHats[plr] = nil
+		end
+	end
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if isScriptUser(plr) and plr.Character then
+			attachScriptHatToPlayer(plr, col)
+		elseif ScriptUserHats[plr] then
+			clearHatEntry(ScriptUserHats[plr])
+			ScriptUserHats[plr] = nil
+		end
+	end
+end
+
+local function toggleManualScriptUserMark()
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		setCfgStatus("Hat mark: no character")
+		return
+	end
+
+	local closestPlr = nil
+	local closestDist = 28
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character then
+			local pRoot = plr.Character:FindFirstChild("HumanoidRootPart")
+			if pRoot then
+				local d = (pRoot.Position - root.Position).Magnitude
+				if d < closestDist then
+					closestDist = d
+					closestPlr = plr
+				end
+			end
+		end
+	end
+
+	if not closestPlr then
+		setCfgStatus("Hat mark: no nearby player")
+		return
+	end
+
+	if ManualScriptUsers[closestPlr.UserId] then
+		ManualScriptUsers[closestPlr.UserId] = nil
+		setCfgStatus("Unmarked hat: " .. closestPlr.Name)
+	else
+		ManualScriptUsers[closestPlr.UserId] = true
+		setCfgStatus("Marked hat: " .. closestPlr.Name)
+	end
+	updateScriptUserHats()
 end
 
 local function getCurrentChamsStyle()
@@ -841,6 +1126,7 @@ local function refreshAllVisuals()
 	updateKillerESP(false)
 	updateWorldESP(false)
 	updateOverlayBoxes()
+	updateScriptUserHats()
 
 	if BindsWidget then
 		BindsWidget.Visible = State.ShowBinds
@@ -1631,6 +1917,7 @@ local function unloadScript()
 	ScriptAlive = false
 	releaseRepairKey()
 	setFPSBoost(false)
+	clearAllScriptHats()
 	clearVisualTable(SurvivorVisuals)
 	clearVisualTable(KillerVisuals)
 	clearVisualTable(GenVisuals)
@@ -1727,7 +2014,7 @@ end
 
 local function serializeState()
 	return string.format(
-		"SurvivorsESP=%s;KillerESP=%s;GeneratorsESP=%s;MapObjectsESP=%s;BloodScratchESP=%s;RepairHighlight=%s;BoxESP=%s;AutoSkillCheck=%s;SmartRepair=%s;AntiHit=%s;AutoHit=%s;AutoPickupHook=%s;FPSBoost=%s;ChamsModeIdx=%d;SkillKeyIdx=%d;AntiHitModeIdx=%d",
+		"SurvivorsESP=%s;KillerESP=%s;GeneratorsESP=%s;MapObjectsESP=%s;BloodScratchESP=%s;RepairHighlight=%s;BoxESP=%s;ScriptUsersHat=%s;ShowSelfHat=%s;AutoSkillCheck=%s;SmartRepair=%s;AntiHit=%s;AutoHit=%s;AutoPickupHook=%s;FPSBoost=%s;ChamsModeIdx=%d;SkillKeyIdx=%d;AntiHitModeIdx=%d",
 		tostring(State.SurvivorsESP),
 		tostring(State.KillerESP),
 		tostring(State.GeneratorsESP),
@@ -1735,6 +2022,8 @@ local function serializeState()
 		tostring(State.BloodScratchESP),
 		tostring(State.RepairHighlight),
 		tostring(State.BoxESP),
+		tostring(State.ScriptUsersHat),
+		tostring(State.ShowSelfHat),
 		tostring(State.AutoSkillCheck),
 		tostring(State.SmartRepair),
 		tostring(State.AntiHit),
@@ -2521,7 +2810,7 @@ local function createMenu()
 
 	-- Вкладка 1: Visuals
 	local visLeft = createCard(visualPage, "World & Players ESP", 0, 0, 0.5, -5)
-	local visRight = createCard(visualPage, "Chams & Overlay", 0.5, 5, 0.5, -5)
+	local visRight = createCard(visualPage, "Chams, Hat & Overlay", 0.5, 5, 0.5, -5)
 
 	addMidnightCheckbox(visLeft, "Survivors ESP", 40, "SurvivorsESP", "SurvColorIdx", nil)
 	addMidnightCheckbox(visLeft, "Repairing Color", 68, "RepairHighlight", "RepairColorIdx", nil)
@@ -2551,12 +2840,13 @@ local function createMenu()
 		refreshAllVisuals()
 	end)
 
-	addChamsModeSelector(visRight, 40)
-	addMidnightCheckbox(visRight, "2D Box ESP", 70, "BoxESP", nil, updateOverlayBoxes)
-	addMidnightSlider(visRight, "Chams Alpha", 100, 0.1, 0.95, "FillAlpha", 2, refreshAllVisuals)
-	addMidnightCheckbox(visRight, "Bind list (always)", 142, "ShowBinds", nil, nil)
-	addMidnightCheckbox(visRight, "Watermark", 170, "ShowWatermark", nil, nil)
-	addMidnightCheckbox(visRight, "FPS Boost", 198, "FPSBoost", nil, setFPSBoost)
+	addMidnightCheckbox(visRight, "Script Users Hat", 40, "ScriptUsersHat", "HatColorIdx", updateScriptUserHats)
+	addMidnightCheckbox(visRight, "Show Self Hat", 66, "ShowSelfHat", nil, updateScriptUserHats)
+	addChamsModeSelector(visRight, 94)
+	addMidnightCheckbox(visRight, "2D Box ESP", 124, "BoxESP", nil, updateOverlayBoxes)
+	addMidnightSlider(visRight, "Chams Alpha", 150, 0.1, 0.95, "FillAlpha", 2, refreshAllVisuals)
+	addMidnightCheckbox(visRight, "Bind list / Watermark / FPS", 188, "ShowBinds", nil, nil)
+	addMidnightCheckbox(visRight, "FPS Boost", 214, "FPSBoost", nil, setFPSBoost)
 
 	-- Вкладка 2: Survivor
 	local survLeft = createCard(survPage, "Generator Automation", 0, 0, 0.5, -5)
@@ -2648,9 +2938,29 @@ local function createMenu()
 		setCfgStatus("Deleted [" .. n .. "]")
 	end)
 
+	local markUserBtn = Instance.new("TextButton")
+	markUserBtn.Size = UDim2.new(1, -24, 0, 26)
+	markUserBtn.Position = UDim2.fromOffset(12, 114)
+	markUserBtn.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
+	markUserBtn.BorderSizePixel = 0
+	markUserBtn.Text = "🎩  MARK / UNMARK HAT USER"
+	markUserBtn.TextColor3 = Color3.fromRGB(215, 230, 255)
+	markUserBtn.Font = Enum.Font.GothamBold
+	markUserBtn.TextSize = 10
+	markUserBtn.Parent = cfgLeft
+	addCorner(markUserBtn, 5)
+	addStroke(markUserBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
+	markUserBtn.MouseEnter:Connect(function()
+		setCursorOnRow(markUserBtn, 114, cfgLeft)
+	end)
+	markUserBtn.MouseButton1Click:Connect(function()
+		setCursorOnRow(markUserBtn, 114, cfgLeft)
+		toggleManualScriptUserMark()
+	end)
+
 	local checkUpdateBtn = Instance.new("TextButton")
-	checkUpdateBtn.Size = UDim2.new(1, -24, 0, 28)
-	checkUpdateBtn.Position = UDim2.fromOffset(12, 116)
+	checkUpdateBtn.Size = UDim2.new(1, -24, 0, 26)
+	checkUpdateBtn.Position = UDim2.fromOffset(12, 146)
 	checkUpdateBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
 	checkUpdateBtn.BorderSizePixel = 0
 	checkUpdateBtn.Text = "☁  CHECK UPDATE (1337)"
@@ -2661,20 +2971,20 @@ local function createMenu()
 	addCorner(checkUpdateBtn, 5)
 	addStroke(checkUpdateBtn, Color3.fromRGB(45, 135, 255), 1, 0.35)
 	checkUpdateBtn.MouseEnter:Connect(function()
-		setCursorOnRow(checkUpdateBtn, 116, cfgLeft)
+		setCursorOnRow(checkUpdateBtn, 146, cfgLeft)
 	end)
 	checkUpdateBtn.MouseButton1Click:Connect(function()
-		setCursorOnRow(checkUpdateBtn, 116, cfgLeft)
+		setCursorOnRow(checkUpdateBtn, 146, cfgLeft)
 		task.spawn(function()
 			checkGitHubUpdate()
 		end)
 	end)
 
 	local cfgStat = Instance.new("TextLabel")
-	cfgStat.Size = UDim2.new(1, -24, 0, 44)
-	cfgStat.Position = UDim2.fromOffset(12, 152)
+	cfgStat.Size = UDim2.new(1, -24, 0, 36)
+	cfgStat.Position = UDim2.fromOffset(12, 178)
 	cfgStat.BackgroundTransparency = 1
-	cfgStat.Text = "Status: Ready (manual 1337)"
+	cfgStat.Text = "Status: Ready (Hat + manual 1337)"
 	cfgStat.TextColor3 = Color3.fromRGB(145, 156, 178)
 	cfgStat.Font = Enum.Font.Gotham
 	cfgStat.TextSize = 11
@@ -2720,6 +3030,7 @@ local function hookPlayer(plr)
 	trackConn(plr.CharacterAdded:Connect(function()
 		task.wait(0.4)
 		if ScriptAlive then
+			announceScriptPresence()
 			pcall(refreshAllVisuals)
 		end
 	end))
@@ -2731,6 +3042,10 @@ end
 
 trackConn(Players.PlayerAdded:Connect(hookPlayer))
 trackConn(Players.PlayerRemoving:Connect(function(plr)
+	if ScriptUserHats[plr] then
+		clearHatEntry(ScriptUserHats[plr])
+		ScriptUserHats[plr] = nil
+	end
 	if SurvivorVisuals[plr] then
 		clearVisualEntry(SurvivorVisuals[plr])
 		SurvivorVisuals[plr] = nil
@@ -2791,6 +3106,8 @@ trackConn(RunService.RenderStepped:Connect(function()
 	end
 end))
 
+announceScriptPresence()
+
 local menuOk, menuErr = pcall(createMenu)
 if not menuOk then
 	warn("[RafSimmonsTeam] Menu create error:", menuErr)
@@ -2845,6 +3162,10 @@ task.spawn(function()
 			end
 			if State.AutoPickupHook then
 				pcall(tickAutoPickupHook)
+			end
+			if tickIdx % 30 == 0 then
+				pcall(announceScriptPresence)
+				pcall(updateScriptUserHats)
 			end
 		end
 	end
