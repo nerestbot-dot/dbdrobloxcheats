@@ -1,9 +1,10 @@
--- Район насилия / Violence District: RafSimmonsTeam Full Edition (Script User Hat System + Smart Auto Hit + Swing TP Anti Hit + Persistent Binds + loading 1337jr + GitHub 1337 Updater)
+-- Район насилия / Violence District: RafSimmonsTeam Full Edition (Remote/Tool/Input AutoHit + Accurate Distance + Script User Hat System + Swing TP Anti Hit + Persistent Binds + loading 1337jr + GitHub 1337 Updater)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local VirtualInputManager = nil
 pcall(function()
@@ -117,6 +118,7 @@ local ColorPresets = {
 local ChamsModes = { "Solid", "Outline", "Pulse", "X-Ray" }
 local SkillActionKeys = { Enum.KeyCode.Space, Enum.KeyCode.E, Enum.KeyCode.F }
 local AntiHitModes = { "Smart Dash", "Strafe", "Swing TP" }
+local AutoHitModes = { "Auto", "Remote", "Tool", "Input" }
 
 local State = {
 	SurvivorsESP = false,
@@ -166,6 +168,11 @@ local Config = {
 	SwingKeywords = {
 		"swing", "slash", "attack", "hit", "lunge", "m1", "punch", "strike", "chop", "stab", "удар", "замах", "атак"
 	},
+	HitRemoteKeywords = {
+		"hit", "attack", "slash", "swing", "damage", "dmg",
+		"m1", "strike", "punch", "chop", "stab", "lunge",
+		"удар", "атак", "замах", "урон"
+	},
 
 	SurvColorIdx = 1,
 	KillColorIdx = 2,
@@ -186,9 +193,12 @@ local Config = {
 	SwingTpDist = 7.5,
 	AntiHitCooldown = 0.24,
 
-	AutoHitRadius = 11.0,
-	AutoHitCooldown = 0.52,
-	AutoHitLeadMs = 140,
+	AutoHitModeIdx = 1, -- 1=Auto, 2=Remote, 3=Tool, 4=Input
+	HitRemoteName = "",
+	EquipHitTool = true,
+	AutoHitRadius = 11.5,
+	AutoHitCooldown = 0.50,
+	AutoHitLeadMs = 165,
 	AutoHitAttackKey = Enum.KeyCode.F,
 	UseMouseAttack = true,
 
@@ -201,7 +211,7 @@ local Config = {
 }
 
 local GitHubUpdater = {
-	Version = "1.4.5",
+	Version = "1.4.8",
 	ScriptUrl = "https://raw.githubusercontent.com/nerestbot-dot/dbdrobloxcheats/main/1337",
 	Checking = false,
 }
@@ -219,10 +229,13 @@ local CachedMapObjs = {}
 local CachedBloodObjs = {}
 local ScannedWorld = false
 
+local CachedHitRemote = nil
+local LastRemoteScan = 0
+
 local SavedLighting = nil
 local MemoryConfigs = {
-	legit = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=false;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=false;AntiHit=true;AutoHit=false;AutoPickupHook=false;FPSBoost=true;ChamsModeIdx=1;SkillKeyIdx=1;AntiHitModeIdx=3",
-	rage = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=true;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=true;AntiHit=true;AutoHit=true;AutoPickupHook=true;FPSBoost=true;ChamsModeIdx=4;SkillKeyIdx=1;AntiHitModeIdx=3",
+	legit = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=false;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=false;AntiHit=true;AutoHit=false;AutoPickupHook=false;FPSBoost=true;ChamsModeIdx=1;SkillKeyIdx=1;AntiHitModeIdx=3;AutoHitModeIdx=1",
+	rage = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=true;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=true;AntiHit=true;AutoHit=true;AutoPickupHook=true;FPSBoost=true;ChamsModeIdx=4;SkillKeyIdx=1;AntiHitModeIdx=3;AutoHitModeIdx=1",
 }
 
 local MenuGui = nil
@@ -234,6 +247,7 @@ local BindsWidget = nil
 local BindsContent = nil
 local WatermarkWidget = nil
 local CfgStatusLabel = nil
+local RemoteStatusLabel = nil
 local SyncAllUI = nil
 local ListeningBindKey = nil
 local ListeningBindButton = nil
@@ -292,6 +306,14 @@ local function setCfgStatus(msg)
 	if CfgStatusLabel and CfgStatusLabel.Parent then
 		pcall(function()
 			CfgStatusLabel.Text = "Status: " .. tostring(msg)
+		end)
+	end
+end
+
+local function setRemoteStatus(msg)
+	if RemoteStatusLabel and RemoteStatusLabel.Parent then
+		pcall(function()
+			RemoteStatusLabel.Text = tostring(msg)
 		end)
 	end
 end
@@ -503,7 +525,6 @@ local function attachScriptHatToPlayer(plr, accentCol)
 
 		local baseCf = anchor.CFrame * CFrame.new(offset)
 
-		-- Поля шляпы
 		local brim = createStyledHatPart(
 			hatModel,
 			Vector3.new(2.15, 0.14, 2.15),
@@ -512,7 +533,6 @@ local function attachScriptHatToPlayer(plr, accentCol)
 			Enum.Material.SmoothPlastic,
 			0.05
 		)
-		-- Тулья шляпы с акцентным цветом скрипта
 		local crown = createStyledHatPart(
 			hatModel,
 			Vector3.new(1.28, 0.85, 1.28),
@@ -521,7 +541,6 @@ local function attachScriptHatToPlayer(plr, accentCol)
 			Enum.Material.Neon,
 			0.18
 		)
-		-- Тёмная лента по низу тульи
 		local band = createStyledHatPart(
 			hatModel,
 			Vector3.new(1.34, 0.18, 1.34),
@@ -1135,9 +1154,10 @@ local function refreshAllVisuals()
 		WatermarkWidget.Visible = State.ShowWatermark
 	end
 	if BindsContent then
-		local modeName = AntiHitModes[Config.AntiHitModeIdx] or "Smart Dash"
+		local modeName = AntiHitModes[Config.AntiHitModeIdx] or "Swing TP"
+		local hitMode = AutoHitModes[Config.AutoHitModeIdx] or "Auto"
 		local lines = {
-			string.format("AutoHit [%s]: %s", Binds.AutoHit.Name, State.AutoHit and "ON" or "OFF"),
+			string.format("AutoHit [%s]: %s (%s)", Binds.AutoHit.Name, State.AutoHit and "ON" or "OFF", hitMode),
 			string.format("AntiHit [%s]: %s (%s)", Binds.AntiHit.Name, State.AntiHit and "ON" or "OFF", modeName),
 			string.format("SkillChk [%s]: %s", Binds.AutoSkillCheck.Name, State.AutoSkillCheck and "ON" or "OFF"),
 			string.format("Panic/Unload: [%s]", Binds.PanicUnload.Name),
@@ -1582,7 +1602,7 @@ local function tickAntiHit()
 		return
 	end
 
-	local mode = AntiHitModes[Config.AntiHitModeIdx] or "Smart Dash"
+	local mode = AntiHitModes[Config.AntiHitModeIdx] or "Swing TP"
 
 	if mode == "Swing TP" then
 		if not isKillerSwinging(kChar, kRoot, root.Position) then
@@ -1700,9 +1720,177 @@ local function tickAntiHit()
 	end)
 end
 
--- Умный Killer Auto Hit с предикцией, проверкой препятствий и доводкой
-local function predictSurvivorPosition(sRoot, sHum, myPos)
+-- Умный Killer Auto Hit (RemoteEvent / Tool / Input + точный расчёт дистанции)
+local function isLikelyHitRemote(inst)
+	if not inst or not inst:IsA("RemoteEvent") then
+		return false
+	end
+	if Config.HitRemoteName and Config.HitRemoteName ~= "" then
+		return string.lower(inst.Name) == string.lower(Config.HitRemoteName)
+	end
+	local low = string.lower(inst.Name)
+	for _, kw in ipairs(Config.HitRemoteKeywords) do
+		if string.find(low, kw, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function findHitRemote(char, forceScan)
+	local now = os.clock()
+	if not forceScan and CachedHitRemote and CachedHitRemote.Parent and (now - LastRemoteScan) < 8 then
+		return CachedHitRemote
+	end
+	LastRemoteScan = now
+	if forceScan then
+		CachedHitRemote = nil
+	end
+
+	if Config.HitRemoteName and Config.HitRemoteName ~= "" then
+		local exact = nil
+		pcall(function()
+			exact = ReplicatedStorage:FindFirstChild(Config.HitRemoteName, true)
+				or (char and char:FindFirstChild(Config.HitRemoteName, true))
+		end)
+		if exact and exact:IsA("RemoteEvent") then
+			CachedHitRemote = exact
+			setRemoteStatus("Remote: " .. exact.Name)
+			return exact
+		end
+	end
+
+	local searchRoots = {
+		ReplicatedStorage,
+		char,
+		LocalPlayer and LocalPlayer:FindFirstChildOfClass("Backpack"),
+	}
+
+	local scanned = 0
+	for _, root in ipairs(searchRoots) do
+		if root then
+			for _, desc in ipairs(root:GetDescendants()) do
+				scanned += 1
+				if scanned > 900 then
+					break
+				end
+				if isLikelyHitRemote(desc) then
+					CachedHitRemote = desc
+					setRemoteStatus("Remote: " .. desc.Name)
+					return desc
+				end
+			end
+		end
+	end
+
+	setRemoteStatus(CachedHitRemote and ("Remote: " .. CachedHitRemote.Name) or "Remote: none (Tool/Input)")
+	return CachedHitRemote
+end
+
+local function getOrEquipAttackTool(char, hum)
+	if not char then
+		return nil
+	end
+	for _, ch in ipairs(char:GetChildren()) do
+		if ch:IsA("Tool") then
+			return ch
+		end
+	end
+
+	if not Config.EquipHitTool or not hum then
+		return nil
+	end
+
+	local backpack = LocalPlayer and LocalPlayer:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return nil
+	end
+
+	local fallbackTool = nil
+	for _, item in ipairs(backpack:GetChildren()) do
+		if item:IsA("Tool") then
+			if not fallbackTool then
+				fallbackTool = item
+			end
+			if matchesKeywords(item.Name, Config.SwingKeywords) then
+				pcall(function()
+					hum:EquipTool(item)
+				end)
+				return item
+			end
+		end
+	end
+
+	if fallbackTool then
+		pcall(function()
+			hum:EquipTool(fallbackTool)
+		end)
+	end
+	return fallbackTool
+end
+
+local function fireHitRemoteSmart(remote, target)
+	if not remote or not remote:IsA("RemoteEvent") then
+		return false
+	end
+
+	local tChar = target and target.Player and target.Player.Character
+	local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
+	local tRoot = target and target.Root
+	local aimPos = target and target.PredAimPos
+
+	local payloads = {}
+	if tChar and tRoot and aimPos then
+		table.insert(payloads, { tChar, aimPos })
+		table.insert(payloads, { tRoot })
+		table.insert(payloads, { tChar })
+		if tHum then
+			table.insert(payloads, { tHum, aimPos })
+		end
+		table.insert(payloads, { aimPos })
+	elseif aimPos then
+		table.insert(payloads, { aimPos })
+	end
+
+	for _, args in ipairs(payloads) do
+		local fired = pcall(function()
+			remote:FireServer(table.unpack(args))
+		end)
+		if fired then
+			return true
+		end
+	end
+
+	return false
+end
+
+local function activateAttackTool(tool)
+	if not tool or not tool:IsA("Tool") then
+		return false
+	end
+	local activated = pcall(function()
+		tool:Activate()
+	end)
+	return activated
+end
+
+local function getTargetAimAnchor(targetChar, sRoot)
+	if targetChar then
+		local torso = targetChar:FindFirstChild("UpperTorso") or targetChar:FindFirstChild("Torso")
+		if torso and torso:IsA("BasePart") then
+			return torso.Position
+		end
+		local head = targetChar:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			return head.Position
+		end
+	end
+	return sRoot.Position + Vector3.new(0, 1.0, 0)
+end
+
+local function predictSurvivorPosition(sRoot, sHum, targetChar, myPos)
 	local basePos = sRoot.Position
+	local aimPos = getTargetAimAnchor(targetChar, sRoot)
 	local vel = sRoot.AssemblyLinearVelocity
 	local flatVel = Vector3.new(vel.X, 0, vel.Z)
 
@@ -1711,17 +1899,22 @@ local function predictSurvivorPosition(sRoot, sHum, myPos)
 		flatVel = Vector3.new(sHum.MoveDirection.X, 0, sHum.MoveDirection.Z).Unit * walkSpeed
 	end
 
-	local dist = (basePos - myPos).Magnitude
-	local leadSec = math.clamp((Config.AutoHitLeadMs or 140) / 1000, 0, 0.45) + math.clamp(dist * 0.008, 0, 0.10)
+	local horizNow = Vector3.new(basePos.X - myPos.X, 0, basePos.Z - myPos.Z).Magnitude
+	local leadSec = math.clamp((Config.AutoHitLeadMs or 165) / 1000, 0, 0.5) + math.clamp(horizNow * 0.011, 0, 0.14)
 	local predFlat = Vector3.new(basePos.X, myPos.Y, basePos.Z) + (flatVel * leadSec)
-	return predFlat, flatVel
+	local predAimPos = aimPos + (flatVel * leadSec)
+
+	local horizPredDist = Vector3.new(predFlat.X - myPos.X, 0, predFlat.Z - myPos.Z).Magnitude
+	local fullPredDist = (predAimPos - (myPos + Vector3.new(0, 1.0, 0))).Magnitude
+	local effectiveDist = math.max(horizPredDist, fullPredDist * 0.96)
+
+	return predFlat, predAimPos, flatVel, effectiveDist
 end
 
-local function isAttackPathClear(myPos, targetPos, killerChar, targetChar)
+local function isAttackPathClear(myPos, targetAimPos, killerChar, targetChar)
 	RayParams.FilterDescendantsInstances = { killerChar, targetChar }
-	local origin = myPos + Vector3.new(0, 0.8, 0)
-	local aimPoint = targetPos + Vector3.new(0, 0.8, 0)
-	local delta = aimPoint - origin
+	local origin = myPos + Vector3.new(0, 1.0, 0)
+	local delta = targetAimPos - origin
 	if delta.Magnitude < 0.15 then
 		return true
 	end
@@ -1730,38 +1923,39 @@ local function isAttackPathClear(myPos, targetPos, killerChar, targetChar)
 		return true
 	end
 	local hitDist = (hit.Position - origin).Magnitude
-	return hitDist >= (delta.Magnitude - 0.5)
+	return hitDist >= (delta.Magnitude - 0.7)
 end
 
 local function findBestAutoHitTarget(myPos, myLookFlat, killerChar)
 	local bestCandidate = nil
 	local bestScore = math.huge
+	local maxReach = Config.AutoHitRadius + 1.1
 
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= LocalPlayer and not isKillerPlayer(plr) and plr.Character then
 			local sRoot = plr.Character:FindFirstChild("HumanoidRootPart")
 			local sHum = plr.Character:FindFirstChildOfClass("Humanoid")
 			if sRoot and (not sHum or sHum.Health > 0) then
-				local rawDist = (sRoot.Position - myPos).Magnitude
-				if rawDist <= (Config.AutoHitRadius + 2.5) then
-					local predPos, predVel = predictSurvivorPosition(sRoot, sHum, myPos)
-					local predDist = (predPos - myPos).Magnitude
-					if predDist <= Config.AutoHitRadius and isAttackPathClear(myPos, predPos, killerChar, plr.Character) then
+				local rawHoriz = Vector3.new(sRoot.Position.X - myPos.X, 0, sRoot.Position.Z - myPos.Z).Magnitude
+				if rawHoriz <= (maxReach + 3.5) then
+					local predPos, predAimPos, predVel, effDist = predictSurvivorPosition(sRoot, sHum, plr.Character, myPos)
+					if effDist <= maxReach and isAttackPathClear(myPos, predAimPos, killerChar, plr.Character) then
 						local toPred = Vector3.new(predPos.X - myPos.X, 0, predPos.Z - myPos.Z)
 						local alignPenalty = 1.0
 						if toPred.Magnitude > 0.05 and myLookFlat.Magnitude > 0.05 then
 							local dot = math.clamp(myLookFlat.Unit:Dot(toPred.Unit), -1, 1)
 							alignPenalty = 1.25 - (dot * 0.35)
 						end
-						local score = predDist * alignPenalty
+						local score = effDist * alignPenalty
 						if score < bestScore then
 							bestScore = score
 							bestCandidate = {
 								Player = plr,
 								Root = sRoot,
 								PredPos = predPos,
+								PredAimPos = predAimPos,
 								PredVel = predVel,
-								PredDist = predDist,
+								PredDist = effDist,
 							}
 						end
 					end
@@ -1773,7 +1967,30 @@ local function findBestAutoHitTarget(myPos, myLookFlat, killerChar)
 	return bestCandidate
 end
 
-local function performKillerAttack()
+local function performKillerAttack(char, hum, target)
+	local method = AutoHitModes[Config.AutoHitModeIdx] or "Auto"
+	local usedAny = false
+
+	if method == "Remote" or method == "Auto" then
+		local remote = findHitRemote(char, false)
+		if remote then
+			usedAny = fireHitRemoteSmart(remote, target)
+			if usedAny then
+				return "Remote:" .. remote.Name
+			end
+		end
+	end
+
+	if method == "Tool" or (method == "Auto" and not usedAny) then
+		local tool = getOrEquipAttackTool(char, hum)
+		if tool then
+			usedAny = activateAttackTool(tool)
+			if usedAny then
+				return "Tool:" .. tool.Name
+			end
+		end
+	end
+
 	if Config.UseMouseAttack then
 		local cam = Workspace.CurrentCamera
 		local cx = cam and (cam.ViewportSize.X * 0.5) or 960
@@ -1782,6 +1999,7 @@ local function performKillerAttack()
 	else
 		sendKeyTap(Config.AutoHitAttackKey)
 	end
+	return "Input"
 end
 
 local function tickAutoHit()
@@ -1807,29 +2025,42 @@ local function tickAutoHit()
 	end
 
 	local aimPos = target.PredPos
-	local distToPred = (Vector3.new(aimPos.X, root.Position.Y, aimPos.Z) - root.Position).Magnitude
-	local idealStrikeRange = math.min(Config.AutoHitRadius, 7.6)
+	local flatTarget = Vector3.new(aimPos.X, root.Position.Y, aimPos.Z)
+	local horizDelta = flatTarget - root.Position
+	local distToPred = horizDelta.Magnitude
+	local maxStrikeDist = Config.AutoHitRadius + 0.95
+	local idealStrikeRange = math.max(3.8, math.min(Config.AutoHitRadius * 0.78, 8.6))
 
 	pcall(function()
-		local flatTarget = Vector3.new(aimPos.X, root.Position.Y, aimPos.Z)
-		if (flatTarget - root.Position).Magnitude > 0.05 then
+		if horizDelta.Magnitude > 0.05 then
 			root.CFrame = CFrame.lookAt(root.Position, flatTarget)
+			local cam = Workspace.CurrentCamera
+			if cam and cam.CameraType == Enum.CameraType.Custom then
+				local camPos = cam.CFrame.Position
+				cam.CFrame = CFrame.lookAt(camPos, target.PredAimPos)
+			end
 		end
-		if distToPred > idealStrikeRange and distToPred <= Config.AutoHitRadius then
-			local dir = (flatTarget - root.Position).Unit
-			local step = math.min(distToPred - (idealStrikeRange * 0.7), 3.6)
-			if step > 0.2 then
-				local clearStep = measureClearPath(root.Position, dir, step + 0.5, char)
-				if clearStep >= step then
-					hum:MoveTo(root.Position + (dir * step))
+		if distToPred > idealStrikeRange and distToPred <= maxStrikeDist then
+			local dir = horizDelta.Unit
+			local desiredStep = math.min(distToPred - (idealStrikeRange * 0.72), 4.2)
+			if desiredStep > 0.25 then
+				local clearStep = measureClearPath(root.Position, dir, desiredStep + 0.5, char)
+				local actualStep = math.min(desiredStep, clearStep)
+				if actualStep > 0.25 then
+					hum:MoveTo(root.Position + (dir * actualStep))
+					distToPred = math.max(0, distToPred - actualStep)
 				end
 			end
 		end
 	end)
 
+	if distToPred > maxStrikeDist then
+		return
+	end
+
 	lastAttack = now
-	performKillerAttack()
-	setCfgStatus(string.format("AutoHit -> %s [%.1fm]", target.Player.Name, target.PredDist))
+	local viaMode = performKillerAttack(char, hum, target)
+	setCfgStatus(string.format("AutoHit [%s] -> %s [%.1fm]", viaMode, target.Player.Name, distToPred))
 end
 
 local function tickAutoPickupHook()
@@ -2014,7 +2245,7 @@ end
 
 local function serializeState()
 	return string.format(
-		"SurvivorsESP=%s;KillerESP=%s;GeneratorsESP=%s;MapObjectsESP=%s;BloodScratchESP=%s;RepairHighlight=%s;BoxESP=%s;ScriptUsersHat=%s;ShowSelfHat=%s;AutoSkillCheck=%s;SmartRepair=%s;AntiHit=%s;AutoHit=%s;AutoPickupHook=%s;FPSBoost=%s;ChamsModeIdx=%d;SkillKeyIdx=%d;AntiHitModeIdx=%d",
+		"SurvivorsESP=%s;KillerESP=%s;GeneratorsESP=%s;MapObjectsESP=%s;BloodScratchESP=%s;RepairHighlight=%s;BoxESP=%s;ScriptUsersHat=%s;ShowSelfHat=%s;AutoSkillCheck=%s;SmartRepair=%s;AntiHit=%s;AutoHit=%s;AutoPickupHook=%s;FPSBoost=%s;ChamsModeIdx=%d;SkillKeyIdx=%d;AntiHitModeIdx=%d;AutoHitModeIdx=%d",
 		tostring(State.SurvivorsESP),
 		tostring(State.KillerESP),
 		tostring(State.GeneratorsESP),
@@ -2032,7 +2263,8 @@ local function serializeState()
 		tostring(State.FPSBoost),
 		tonumber(Config.ChamsModeIdx) or 1,
 		tonumber(Config.SkillKeyIdx) or 1,
-		tonumber(Config.AntiHitModeIdx) or 3
+		tonumber(Config.AntiHitModeIdx) or 3,
+		tonumber(Config.AutoHitModeIdx) or 1
 	)
 end
 
@@ -2109,7 +2341,7 @@ local function createMenu()
 	gui.Parent = parentGui
 
 	local bindsBox = Instance.new("Frame")
-	bindsBox.Size = UDim2.fromOffset(225, 152)
+	bindsBox.Size = UDim2.fromOffset(235, 152)
 	bindsBox.Position = UDim2.fromOffset(440, 88)
 	bindsBox.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 	bindsBox.BorderSizePixel = 0
@@ -2652,6 +2884,57 @@ local function createMenu()
 		syncAntiHitMode()
 	end
 
+	local function addAutoHitModeSelector(card, y)
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, -24, 0, 26)
+		row.Position = UDim2.fromOffset(12, y)
+		row.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
+		row.BackgroundTransparency = 1
+		row.Parent = card
+		addCorner(row, 4)
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(0.45, -6, 1, 0)
+		lbl.Position = UDim2.fromOffset(6, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = "Hit method"
+		lbl.TextColor3 = Color3.fromRGB(205, 212, 226)
+		lbl.Font = Enum.Font.Gotham
+		lbl.TextSize = 11
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.Parent = row
+
+		local modeBtn = Instance.new("TextButton")
+		modeBtn.Size = UDim2.new(0.55, -4, 1, -2)
+		modeBtn.Position = UDim2.new(0.45, 2, 0, 1)
+		modeBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
+		modeBtn.BorderSizePixel = 0
+		modeBtn.TextColor3 = Color3.fromRGB(225, 235, 255)
+		modeBtn.Font = Enum.Font.GothamMedium
+		modeBtn.TextSize = 11
+		modeBtn.Parent = row
+		addCorner(modeBtn, 5)
+		addStroke(modeBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
+
+		local function syncAutoHitMode()
+			modeBtn.Text = AutoHitModes[Config.AutoHitModeIdx] or "Auto"
+		end
+
+		modeBtn.MouseEnter:Connect(function()
+			setCursorOnRow(row, y, card)
+		end)
+
+		modeBtn.MouseButton1Click:Connect(function()
+			setCursorOnRow(row, y, card)
+			Config.AutoHitModeIdx = (Config.AutoHitModeIdx % #AutoHitModes) + 1
+			syncAutoHitMode()
+			refreshAllVisuals()
+		end)
+
+		table.insert(syncHandlers, syncAutoHitMode)
+		syncAutoHitMode()
+	end
+
 	local function addSkillKeySelector(card, y)
 		local row = Instance.new("Frame")
 		row.Size = UDim2.new(1, -24, 0, 26)
@@ -2867,15 +3150,69 @@ local function createMenu()
 
 	-- Вкладка 3: Killer
 	local killLeft = createCard(killerPage, "Smart Killer Auto Hit", 0, 0, 0.5, -5)
-	local killRight = createCard(killerPage, "Killer Utility", 0.5, 5, 0.5, -5)
+	local killRight = createCard(killerPage, "Remote & Killer Utility", 0.5, 5, 0.5, -5)
 
 	addMidnightCheckbox(killLeft, "Killer Auto Hit", 40, "AutoHit", nil, nil)
-	addMidnightSlider(killLeft, "AutoHit Radius", 74, 5, 16, "AutoHitRadius", 1, nil)
-	addMidnightSlider(killLeft, "Hit Lead (ms)", 114, 0, 350, "AutoHitLeadMs", 0, nil)
-	addMidnightSlider(killLeft, "Attack Cooldown", 154, 0.25, 1.2, "AutoHitCooldown", 2, nil)
+	addAutoHitModeSelector(killLeft, 70)
+	addMidnightSlider(killLeft, "AutoHit Radius", 104, 5, 16, "AutoHitRadius", 1, nil)
+	addMidnightSlider(killLeft, "Hit Lead (ms)", 144, 0, 350, "AutoHitLeadMs", 0, nil)
+	addMidnightSlider(killLeft, "Attack Cooldown", 184, 0.25, 1.2, "AutoHitCooldown", 2, nil)
 
-	addMidnightCheckbox(killRight, "Auto Pickup / Hook", 40, "AutoPickupHook", nil, nil)
-	addMidnightSlider(killRight, "Interact Radius", 74, 5, 15, "PickupRadius", 1, nil)
+	local remoteInput = Instance.new("TextBox")
+	remoteInput.Size = UDim2.new(1, -24, 0, 28)
+	remoteInput.Position = UDim2.fromOffset(12, 40)
+	remoteInput.BackgroundColor3 = Color3.fromRGB(15, 17, 22)
+	remoteInput.BorderSizePixel = 0
+	remoteInput.Text = Config.HitRemoteName
+	remoteInput.PlaceholderText = "Remote name (optional)"
+	remoteInput.TextColor3 = Color3.fromRGB(235, 240, 250)
+	remoteInput.Font = Enum.Font.Gotham
+	remoteInput.TextSize = 11
+	remoteInput.ClearTextOnFocus = false
+	remoteInput.Parent = killRight
+	addCorner(remoteInput, 5)
+	addStroke(remoteInput, Color3.fromRGB(42, 48, 62), 1, 0.1)
+
+	remoteInput.FocusLost:Connect(function()
+		Config.HitRemoteName = string.gsub(remoteInput.Text or "", "^%s*(.-)%s*$", "%1")
+		findHitRemote(LocalPlayer.Character, true)
+	end)
+
+	local rescanRemoteBtn = Instance.new("TextButton")
+	rescanRemoteBtn.Size = UDim2.new(1, -24, 0, 26)
+	rescanRemoteBtn.Position = UDim2.fromOffset(12, 74)
+	rescanRemoteBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
+	rescanRemoteBtn.BorderSizePixel = 0
+	rescanRemoteBtn.Text = "↻  Rescan Hit Remote"
+	rescanRemoteBtn.TextColor3 = Color3.fromRGB(220, 232, 255)
+	rescanRemoteBtn.Font = Enum.Font.GothamMedium
+	rescanRemoteBtn.TextSize = 11
+	rescanRemoteBtn.Parent = killRight
+	addCorner(rescanRemoteBtn, 5)
+	addStroke(rescanRemoteBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
+	rescanRemoteBtn.MouseEnter:Connect(function()
+		setCursorOnRow(rescanRemoteBtn, 74, killRight)
+	end)
+	rescanRemoteBtn.MouseButton1Click:Connect(function()
+		setCursorOnRow(rescanRemoteBtn, 74, killRight)
+		Config.HitRemoteName = string.gsub(remoteInput.Text or "", "^%s*(.-)%s*$", "%1")
+		findHitRemote(LocalPlayer.Character, true)
+	end)
+
+	local remStat = Instance.new("TextLabel")
+	remStat.Size = UDim2.new(1, -24, 0, 18)
+	remStat.Position = UDim2.fromOffset(12, 104)
+	remStat.BackgroundTransparency = 1
+	remStat.Text = "Remote: auto-detect"
+	remStat.TextColor3 = Color3.fromRGB(130, 165, 220)
+	remStat.Font = Enum.Font.Gotham
+	remStat.TextSize = 10
+	remStat.TextXAlignment = Enum.TextXAlignment.Left
+	remStat.Parent = killRight
+	RemoteStatusLabel = remStat
+
+	addMidnightCheckbox(killRight, "Auto Pickup / Hook", 132, "AutoPickupHook", nil, nil)
+	addMidnightSlider(killRight, "Interact Radius", 164, 5, 15, "PickupRadius", 1, nil)
 
 	-- Вкладка 4: Configs & Binds
 	local cfgLeft = createCard(cfgPage, "Configs & GitHub Update", 0, 0, 0.5, -5)
@@ -2984,7 +3321,7 @@ local function createMenu()
 	cfgStat.Size = UDim2.new(1, -24, 0, 36)
 	cfgStat.Position = UDim2.fromOffset(12, 178)
 	cfgStat.BackgroundTransparency = 1
-	cfgStat.Text = "Status: Ready (Hat + manual 1337)"
+	cfgStat.Text = "Status: Ready (Remote/Tool AutoHit)"
 	cfgStat.TextColor3 = Color3.fromRGB(145, 156, 178)
 	cfgStat.Font = Enum.Font.Gotham
 	cfgStat.TextSize = 11
@@ -3031,6 +3368,9 @@ local function hookPlayer(plr)
 		task.wait(0.4)
 		if ScriptAlive then
 			announceScriptPresence()
+			if plr == LocalPlayer then
+				findHitRemote(LocalPlayer.Character, true)
+			end
 			pcall(refreshAllVisuals)
 		end
 	end))
@@ -3123,6 +3463,7 @@ task.spawn(function()
 	end
 	if MainWindow then
 		MainWindow.Visible = true
+		pcall(findHitRemote, LocalPlayer.Character, true)
 		pcall(refreshAllVisuals)
 	end
 
