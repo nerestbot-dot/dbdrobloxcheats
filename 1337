@@ -1,10 +1,14 @@
--- Район насилия / Violence District: RafSimmonsTeam Full Edition (Fixed SkillCheck Timing + loading 1337jr + GitHub 1337 Updater)
+-- Район насилия / Violence District: RafSimmonsTeam Safe Launcher Edition
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
-local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local VirtualInputManager = nil
+pcall(function()
+	VirtualInputManager = game:GetService("VirtualInputManager")
+end)
 
 local CoreGui = nil
 pcall(function()
@@ -12,6 +16,16 @@ pcall(function()
 end)
 
 local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+	Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+	LocalPlayer = Players.LocalPlayer
+end
+
+-- Снимаем прошлую копию, если скрипт запускается повторно
+if getgenv and getgenv().RafSimmonsTeam_Unload then
+	pcall(getgenv().RafSimmonsTeam_Unload)
+end
+
 local ScriptAlive = true
 local Connections = {}
 
@@ -20,6 +34,75 @@ local function trackConn(conn)
 		table.insert(Connections, conn)
 	end
 	return conn
+end
+
+local function getUiParent()
+	local pg = nil
+	pcall(function()
+		pg = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 5)
+	end)
+	if pg then
+		return pg
+	end
+	if CoreGui then
+		return CoreGui
+	end
+	return nil
+end
+
+local function sendKeyTap(keyCode)
+	if not keyCode then
+		return
+	end
+	pcall(function()
+		if VirtualInputManager then
+			VirtualInputManager:SendKeyEvent(true, keyCode, false, game)
+			task.delay(0.035, function()
+				pcall(function()
+					VirtualInputManager:SendKeyEvent(false, keyCode, false, game)
+				end)
+			end)
+		elseif typeof(keypress) == "function" then
+			keypress(keyCode.Value)
+			task.delay(0.035, function()
+				pcall(function()
+					if typeof(keyrelease) == "function" then
+						keyrelease(keyCode.Value)
+					end
+				end)
+			end)
+		end
+	end)
+end
+
+local function sendKeyHold(keyCode, down)
+	if not keyCode then
+		return
+	end
+	pcall(function()
+		if VirtualInputManager then
+			VirtualInputManager:SendKeyEvent(down and true or false, keyCode, false, game)
+		elseif typeof(keypress) == "function" and down then
+			keypress(keyCode.Value)
+		elseif typeof(keyrelease) == "function" and not down then
+			keyrelease(keyCode.Value)
+		end
+	end)
+end
+
+local function sendMouseAttack(x, y)
+	pcall(function()
+		if VirtualInputManager then
+			VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 1)
+			task.delay(0.035, function()
+				pcall(function()
+					VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 1)
+				end)
+			end)
+		elseif typeof(mouse1click) == "function" then
+			mouse1click()
+		end
+	end)
 end
 
 local ColorPresets = {
@@ -104,14 +187,12 @@ local Config = {
 	SkillCheckCooldown = 0.28,
 	MaxGenHighlights = 10,
 	MaxMapHighlights = 12,
-	MaxScanNodes = 1800,
+	MaxScanNodes = 1400,
 }
 
 local GitHubUpdater = {
-	Version = "1.4.0",
+	Version = "1.4.1",
 	ScriptUrl = "https://raw.githubusercontent.com/nerestbot-dot/dbdrobloxcheats/main/1337",
-	VersionUrl = "",
-	AutoCheckOnLoad = false,
 	Checking = false,
 }
 
@@ -203,19 +284,19 @@ local function setCfgStatus(msg)
 end
 
 local function showLoadingScreen(durationSec, customLabel)
-	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if not pg then
+	local parentGui = getUiParent()
+	if not parentGui then
 		return
 	end
 
-	safeDestroy(pg:FindFirstChild("RafSimmonsTeam_Loader"))
+	safeDestroy(parentGui:FindFirstChild("RafSimmonsTeam_Loader"))
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RafSimmonsTeam_Loader"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 25
-	gui.Parent = pg
+	gui.Parent = parentGui
 	LoaderGui = gui
 
 	local card = Instance.new("Frame")
@@ -254,15 +335,14 @@ local function showLoadingScreen(durationSec, customLabel)
 	bar.Parent = track
 	addCorner(bar, 3)
 
-	local steps = 12
-	local stepDelay = math.max(0.02, (durationSec or 0.55) / steps)
+	local steps = 10
+	local stepDelay = math.max(0.02, (durationSec or 0.45) / steps)
 	for i = 1, steps do
 		if not ScriptAlive then
 			break
 		end
-		local pct = i / steps
 		pcall(function()
-			bar.Size = UDim2.fromScale(pct, 1)
+			bar.Size = UDim2.fromScale(i / steps, 1)
 			title.Text = baseTitle .. string.rep(".", (i % 3) + 1)
 		end)
 		task.wait(stepDelay)
@@ -288,20 +368,20 @@ local function getCurrentChamsStyle()
 end
 
 local function ensureOverlayGui()
-	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if not pg then
+	local parentGui = getUiParent()
+	if not parentGui then
 		return nil
 	end
-	if EspOverlayGui and EspOverlayGui.Parent == pg then
+	if EspOverlayGui and EspOverlayGui.Parent == parentGui then
 		return EspOverlayGui
 	end
-	safeDestroy(pg:FindFirstChild("RafSimmonsTeam_Overlay"))
+	safeDestroy(parentGui:FindFirstChild("RafSimmonsTeam_Overlay"))
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RafSimmonsTeam_Overlay"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 4
-	gui.Parent = pg
+	gui.Parent = parentGui
 	EspOverlayGui = gui
 	return gui
 end
@@ -755,9 +835,8 @@ local function refreshAllVisuals()
 	updateWorldESP(false)
 	updateOverlayBoxes()
 
-	local menuOpen = (MainWindow and MainWindow.Visible) or false
 	if BindsWidget then
-		BindsWidget.Visible = State.ShowBinds and menuOpen
+		BindsWidget.Visible = State.ShowBinds
 	end
 	if WatermarkWidget then
 		WatermarkWidget.Visible = State.ShowWatermark
@@ -776,7 +855,7 @@ local function refreshAllVisuals()
 	end
 end
 
--- Auto SkillCheck (точный момент входа стрелки в левую шкалу)
+-- Auto SkillCheck
 local function normAngle(deg)
 	local a = deg % 360
 	if a < 0 then
@@ -915,20 +994,6 @@ local function findSkillArcAngle(ringObj, ptrObj, centerPos)
 	return bestAngle or 190
 end
 
-local function sendSkillInput()
-	local key = SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space
-	pcall(function()
-		if VirtualInputManager then
-			VirtualInputManager:SendKeyEvent(true, key, false, game)
-			task.defer(function()
-				pcall(function()
-					VirtualInputManager:SendKeyEvent(false, key, false, game)
-				end)
-			end)
-		end
-	end)
-end
-
 local function tickAutoSkillCheck()
 	if not State.AutoSkillCheck then
 		prevNeedleAngle = nil
@@ -960,7 +1025,7 @@ local function tickAutoSkillCheck()
 				continue
 			end
 			checked += 1
-			if checked > 1400 then
+			if checked > 1200 then
 				break
 			end
 			if desc:IsA("GuiObject") and desc.Visible and desc.AbsoluteSize.Magnitude > 2 then
@@ -997,7 +1062,6 @@ local function tickAutoSkillCheck()
 	local targetAngle = findSkillArcAngle(ringElem, ptrElem, ringCenter)
 	local hitWindow = math.clamp(Config.SkillHitWindow or 16, 8, 45)
 
-	-- Небольшое упреждение только если стрелка летит быстро
 	local checkAngle = curAngle
 	if prevNeedleAngle ~= nil and prevNeedleTime ~= nil then
 		local dt = now - prevNeedleTime
@@ -1013,12 +1077,11 @@ local function tickAutoSkillCheck()
 	prevNeedleAngle = curAngle
 	prevNeedleTime = now
 
-	local diffNow = angleDiff(checkAngle, targetAngle)
-	if diffNow <= hitWindow then
+	if angleDiff(checkAngle, targetAngle) <= hitWindow then
 		lastSkillHit = now
 		prevNeedleAngle = nil
 		prevNeedleTime = nil
-		sendSkillInput()
+		sendKeyTap(SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space)
 		setCfgStatus(string.format("SkillCheck HIT [%s] ang=%.0f arc=%.0f", (SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space).Name, checkAngle, targetAngle))
 	end
 end
@@ -1027,11 +1090,7 @@ end
 local function releaseRepairKey()
 	if isHoldingRepair then
 		isHoldingRepair = false
-		pcall(function()
-			if VirtualInputManager then
-				VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-			end
-		end)
+		sendKeyHold(Enum.KeyCode.E, false)
 	end
 end
 
@@ -1064,8 +1123,7 @@ local function tickSmartRepair()
 		return
 	end
 
-	local killerDist = findNearestKillerDist(root.Position)
-	if killerDist <= Config.SmartRepairPauseDist then
+	if findNearestKillerDist(root.Position) <= Config.SmartRepairPauseDist then
 		releaseRepairKey()
 		return
 	end
@@ -1083,18 +1141,14 @@ local function tickSmartRepair()
 	if nearGen then
 		if not isHoldingRepair then
 			isHoldingRepair = true
-			pcall(function()
-				if VirtualInputManager then
-					VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-				end
-			end)
+			sendKeyHold(Enum.KeyCode.E, true)
 		end
 	else
 		releaseRepairKey()
 	end
 end
 
--- Улучшенный Anti Hit
+-- Anti Hit
 local function findThreatKiller(myPos)
 	local bestRoot = nil
 	local bestScore = math.huge
@@ -1111,8 +1165,7 @@ local function findThreatKiller(myPos)
 					local lookFlat = Vector3.new(kRoot.CFrame.LookVector.X, 0, kRoot.CFrame.LookVector.Z)
 					local aimingFactor = 1
 					if flatDir.Magnitude > 0.01 and lookFlat.Magnitude > 0.01 then
-						local dot = flatDir.Unit:Dot(lookFlat.Unit)
-						if dot > 0.35 then
+						if flatDir.Unit:Dot(lookFlat.Unit) > 0.35 then
 							aimingFactor = 0.65
 						end
 					end
@@ -1219,23 +1272,14 @@ local function findNearestSurvivorRoot(myPos)
 end
 
 local function performKillerAttack()
-	pcall(function()
-		if not VirtualInputManager then
-			return
-		end
-		if Config.UseMouseAttack then
-			local cam = Workspace.CurrentCamera
-			local cx = cam and (cam.ViewportSize.X * 0.5) or 960
-			local cy = cam and (cam.ViewportSize.Y * 0.5) or 540
-			VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
-			task.wait(0.03)
-			VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
-		else
-			VirtualInputManager:SendKeyEvent(true, Config.AutoHitAttackKey, false, game)
-			task.wait(0.03)
-			VirtualInputManager:SendKeyEvent(false, Config.AutoHitAttackKey, false, game)
-		end
-	end)
+	if Config.UseMouseAttack then
+		local cam = Workspace.CurrentCamera
+		local cx = cam and (cam.ViewportSize.X * 0.5) or 960
+		local cy = cam and (cam.ViewportSize.Y * 0.5) or 540
+		sendMouseAttack(cx, cy)
+	else
+		sendKeyTap(Config.AutoHitAttackKey)
+	end
 end
 
 local function tickAutoHit()
@@ -1300,9 +1344,7 @@ local function tickAutoPickupHook()
 							if typeof(fireproximityprompt) == "function" then
 								fireproximityprompt(desc)
 							else
-								VirtualInputManager:SendKeyEvent(true, desc.KeyboardKeyCode, false, game)
-								task.wait(0.03)
-								VirtualInputManager:SendKeyEvent(false, desc.KeyboardKeyCode, false, game)
+								sendKeyTap(desc.KeyboardKeyCode)
 							end
 						end)
 						return
@@ -1370,6 +1412,10 @@ local function unloadScript()
 		end)
 	end
 	table.clear(Connections)
+end
+
+if getgenv then
+	getgenv().RafSimmonsTeam_Unload = unloadScript
 end
 
 -- Ручное обновление через GitHub (1337) по кнопке CHECK UPDATE
@@ -1525,26 +1571,26 @@ local function makeDraggable(dragHandle, targetFrame)
 end
 
 local function createMenu()
-	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if not pg then
+	local parentGui = getUiParent()
+	if not parentGui then
 		return
 	end
 
-	safeDestroy(pg:FindFirstChild("RafSimmonsTeam_UI"))
+	safeDestroy(parentGui:FindFirstChild("RafSimmonsTeam_UI"))
 	ensureOverlayGui()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RafSimmonsTeam_UI"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 10
-	gui.Parent = pg
+	gui.Parent = parentGui
 
 	local bindsBox = Instance.new("Frame")
 	bindsBox.Size = UDim2.fromOffset(215, 152)
 	bindsBox.Position = UDim2.fromOffset(440, 88)
 	bindsBox.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 	bindsBox.BorderSizePixel = 0
-	bindsBox.Visible = false
+	bindsBox.Visible = State.ShowBinds
 	bindsBox.Parent = gui
 	addCorner(bindsBox, 6)
 	addStroke(bindsBox, Color3.fromRGB(36, 41, 52), 1, 0.1)
@@ -2223,7 +2269,7 @@ local function createMenu()
 	addChamsModeSelector(visRight, 40)
 	addMidnightCheckbox(visRight, "2D Box ESP", 70, "BoxESP", nil, updateOverlayBoxes)
 	addMidnightSlider(visRight, "Chams Alpha", 100, 0.1, 0.95, "FillAlpha", 2, refreshAllVisuals)
-	addMidnightCheckbox(visRight, "Bind list (in menu)", 142, "ShowBinds", nil, nil)
+	addMidnightCheckbox(visRight, "Bind list (always)", 142, "ShowBinds", nil, nil)
 	addMidnightCheckbox(visRight, "Watermark", 170, "ShowWatermark", nil, nil)
 	addMidnightCheckbox(visRight, "FPS Boost", 198, "FPSBoost", nil, setFPSBoost)
 
@@ -2371,7 +2417,7 @@ local function createMenu()
 
 	SyncAllUI = function()
 		for _, fn in ipairs(syncHandlers) do
-			fn()
+			pcall(fn)
 		end
 	end
 
@@ -2385,7 +2431,7 @@ local function hookPlayer(plr)
 	trackConn(plr.CharacterAdded:Connect(function()
 		task.wait(0.4)
 		if ScriptAlive then
-			refreshAllVisuals()
+			pcall(refreshAllVisuals)
 		end
 	end))
 end
@@ -2416,10 +2462,10 @@ trackConn(UserInputService.InputBegan:Connect(function(inp, gp)
 		end
 		ListeningBindKey = nil
 		if ListeningBindButton then
-			ListeningBindButton()
+			pcall(ListeningBindButton)
 			ListeningBindButton = nil
 		end
-		refreshAllVisuals()
+		pcall(refreshAllVisuals)
 		return
 	end
 
@@ -2429,27 +2475,21 @@ trackConn(UserInputService.InputBegan:Connect(function(inp, gp)
 
 	if inp.KeyCode == State.MenuKey and MainWindow then
 		MainWindow.Visible = not MainWindow.Visible
-		refreshAllVisuals()
+		pcall(refreshAllVisuals)
 	elseif inp.KeyCode == Binds.PanicUnload then
 		unloadScript()
 	elseif inp.KeyCode == Binds.AutoHit then
 		State.AutoHit = not State.AutoHit
-		refreshAllVisuals()
-		if SyncAllUI then
-			SyncAllUI()
-		end
+		pcall(refreshAllVisuals)
+		if SyncAllUI then SyncAllUI() end
 	elseif inp.KeyCode == Binds.AntiHit then
 		State.AntiHit = not State.AntiHit
-		refreshAllVisuals()
-		if SyncAllUI then
-			SyncAllUI()
-		end
+		pcall(refreshAllVisuals)
+		if SyncAllUI then SyncAllUI() end
 	elseif inp.KeyCode == Binds.AutoSkillCheck then
 		State.AutoSkillCheck = not State.AutoSkillCheck
-		refreshAllVisuals()
-		if SyncAllUI then
-			SyncAllUI()
-		end
+		pcall(refreshAllVisuals)
+		if SyncAllUI then SyncAllUI() end
 	end
 end))
 
@@ -2458,20 +2498,27 @@ trackConn(RunService.RenderStepped:Connect(function()
 		return
 	end
 	if State.BoxESP then
-		updateOverlayBoxes()
+		pcall(updateOverlayBoxes)
 	end
 end))
 
+-- Сначала создаём меню, чтобы оно гарантированно открылось даже при лагах или лоадере
+local menuOk, menuErr = pcall(createMenu)
+if not menuOk then
+	warn("[RafSimmonsTeam] Menu create error:", menuErr)
+end
+
 task.spawn(function()
-	showLoadingScreen(0.65, "loading 1337jr")
+	pcall(showLoadingScreen, 0.45, "loading 1337jr")
 	if not ScriptAlive then
 		return
 	end
-
-	pcall(createMenu)
+	if not MainWindow or not MainWindow.Parent then
+		pcall(createMenu)
+	end
 	if MainWindow then
 		MainWindow.Visible = true
-		refreshAllVisuals()
+		pcall(refreshAllVisuals)
 	end
 
 	local hue = 0
@@ -2480,7 +2527,7 @@ task.spawn(function()
 		task.wait(0.03)
 		slowTick += 1
 		if State.AutoSkillCheck then
-			tickAutoSkillCheck()
+			pcall(tickAutoSkillCheck)
 		end
 		if slowTick % 3 == 0 then
 			hue = (hue + 0.015) % 1
@@ -2491,28 +2538,26 @@ task.spawn(function()
 				end)
 			end
 			if State.GeneratorsESP or State.MapObjectsESP or State.BloodScratchESP then
-				updateWorldESP(false)
+				pcall(updateWorldESP, false)
 			end
 			if ChamsModes[Config.ChamsModeIdx] == "Pulse" and (State.SurvivorsESP or State.KillerESP) then
-				updateSurvivorESP(false)
-				updateKillerESP(false)
+				pcall(updateSurvivorESP, false)
+				pcall(updateKillerESP, false)
 			end
 			if State.SmartRepair then
-				tickSmartRepair()
+				pcall(tickSmartRepair)
 			else
-				releaseRepairKey()
+				pcall(releaseRepairKey)
 			end
 			if State.AntiHit then
-				tickAntiHit()
+				pcall(tickAntiHit)
 			end
 			if State.AutoHit then
-				tickAutoHit()
+				pcall(tickAutoHit)
 			end
 			if State.AutoPickupHook then
-				tickAutoPickupHook()
+				pcall(tickAutoPickupHook)
 			end
 		end
-	end
-end)
 	end
 end)
