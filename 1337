@@ -1,4 +1,4 @@
--- Район насилия / Violence District: RafSimmonsTeam Full Edition (Fixed Gen/Pallet ESP + 6 Chams Modes + Color Picker + File/Memory Configs + 4 Hat Styles + Reworked SkillCheck + Swing TP Delay)
+-- Район насилия / Violence District: RafSimmonsTeam Full Edition (Fast Gen Tag + Low-Lag Scan + 6 Chams Modes + Color Picker + File/Memory Configs + 4 Hat Styles + Reworked SkillCheck + Swing TP Delay)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
@@ -224,13 +224,13 @@ local Config = {
 	SmartRepairPauseDist = 18,
 	PickupRadius = 9,
 	SkillCheckCooldown = 0.22,
-	MaxGenHighlights = 16,
-	MaxMapHighlights = 20,
-	MaxScanNodes = 4500,
+	MaxGenHighlights = 10,
+	MaxMapHighlights = 14,
+	MaxScanNodes = 2600,
 }
 
 local GitHubUpdater = {
-	Version = "1.5.1",
+	Version = "1.5.2",
 	ScriptUrl = "https://raw.githubusercontent.com/nerestbot-dot/dbdrobloxcheats/main/1337",
 	Checking = false,
 }
@@ -872,15 +872,6 @@ local function getAdorneePart(inst)
 	return nil
 end
 
-local function getDistanceMeters(worldPos)
-	local char = LocalPlayer.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if root and worldPos then
-		return math.floor((root.Position - worldPos).Magnitude + 0.5)
-	end
-	return nil
-end
-
 local function clearVisualEntry(entry)
 	if not entry then
 		return
@@ -910,13 +901,10 @@ local function setEntityVisual(mapTable, key, targetInst, tagText, accentCol, us
 		return
 	end
 
-	local dist = getDistanceMeters(part.Position)
-	local finalText = dist and (tagText .. " [" .. tostring(dist) .. "m]") or tagText
-
 	if existing and not forceRebuild and existing.Part == part and existing.Target == targetInst and existing.Tag and existing.Tag.Parent then
 		existing.AccentColor = accentCol
-		if existing.Lbl then
-			existing.Lbl.Text = finalText
+		if existing.Lbl and existing.Lbl.Text ~= tagText then
+			existing.Lbl.Text = tagText
 		end
 		if existing.HL and existing.HL.Parent then
 			existing.HL.FillColor = accentCol
@@ -948,8 +936,8 @@ local function setEntityVisual(mapTable, key, targetInst, tagText, accentCol, us
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "RafSimmonsTeam_Tag"
 		bb.Adornee = part
-		bb.Size = UDim2.fromOffset(146, 23)
-		bb.StudsOffset = Vector3.new(0, 3.1, 0)
+		bb.Size = UDim2.fromOffset(118, 22)
+		bb.StudsOffset = Vector3.new(0, 3.0, 0)
 		bb.AlwaysOnTop = true
 		bb.ResetOnSpawn = false
 		bb.Parent = part
@@ -977,7 +965,7 @@ local function setEntityVisual(mapTable, key, targetInst, tagText, accentCol, us
 		lbl.Size = UDim2.new(1, -12, 1, 0)
 		lbl.Position = UDim2.fromOffset(10, 0)
 		lbl.BackgroundTransparency = 1
-		lbl.Text = finalText
+		lbl.Text = tagText
 		lbl.TextColor3 = Color3.fromRGB(242, 246, 255)
 		lbl.Font = Enum.Font.GothamBold
 		lbl.TextSize = 11
@@ -1148,70 +1136,29 @@ local function matchesKeywords(name, list)
 	return false
 end
 
-local function getInstanceDescriptorText(inst)
+local function getQuickDescriptorText(inst)
 	if not inst then
 		return ""
 	end
-	local parts = { tostring(inst.Name or "") }
+	local s = tostring(inst.Name or "")
 	if inst:IsA("ProximityPrompt") then
-		table.insert(parts, tostring(inst.ActionText or ""))
-		table.insert(parts, tostring(inst.ObjectText or ""))
+		s = s .. " " .. tostring(inst.ActionText or "") .. " " .. tostring(inst.ObjectText or "")
 	end
-	pcall(function()
-		for attrName, attrVal in pairs(inst:GetAttributes()) do
-			table.insert(parts, tostring(attrName))
-			table.insert(parts, tostring(attrVal))
-		end
-	end)
-	return string.lower(table.concat(parts, " "))
-end
-
-local function hasGeneratorChildSignature(container)
-	if not container then
-		return false
-	end
-	for _, ch in ipairs(container:GetDescendants()) do
-		if ch:IsA("ProximityPrompt") or ch:IsA("ClickDetector") then
-			return true
-		end
-		if ch:IsA("NumberValue") or ch:IsA("IntValue") or ch:IsA("BoolValue") or ch:IsA("StringValue") then
-			local n = string.lower(ch.Name)
-			if string.find(n, "prog", 1, true)
-				or string.find(n, "repair", 1, true)
-				or string.find(n, "fix", 1, true)
-				or string.find(n, "charge", 1, true)
-				or string.find(n, "gen", 1, true)
-				or string.find(n, "percent", 1, true)
-			then
-				return true
-			end
-		end
-	end
-	return false
-end
-
-local function isLikelyGeneratorModel(model)
-	if not model or not model:IsA("Model") or Players:GetPlayerFromCharacter(model) then
-		return false
-	end
-	if matchesKeywords(model.Name, Config.GenKeywords) then
-		return true
-	end
-	return hasGeneratorChildSignature(model)
+	return string.lower(s)
 end
 
 local function classifyMapObject(textOrName)
 	local low = string.lower(tostring(textOrName or ""))
 	if string.find(low, "hatch", 1, true) or string.find(low, "trapdoor", 1, true) or string.find(low, "люк", 1, true) then
-		return "HATCH"
+		return "Hatch"
 	elseif string.find(low, "exit", 1, true) or string.find(low, "gate", 1, true) or string.find(low, "escape", 1, true) or string.find(low, "выход", 1, true) or string.find(low, "ворот", 1, true) then
-		return "EXIT"
+		return "Exit"
 	elseif string.find(low, "pallet", 1, true) or string.find(low, "палет", 1, true) or string.find(low, "drop", 1, true) or string.find(low, "plank", 1, true) or string.find(low, "доск", 1, true) then
-		return "PALLET"
+		return "Pallet"
 	elseif string.find(low, "window", 1, true) or string.find(low, "vault", 1, true) or string.find(low, "окн", 1, true) then
-		return "VAULT"
+		return "Vault"
 	end
-	return "OBJ"
+	return "Obj"
 end
 
 local function getCanonicalWorldTarget(node)
@@ -1222,9 +1169,8 @@ local function getCanonicalWorldTarget(node)
 	local bestModel = nil
 	while cur and cur ~= Workspace do
 		if cur:IsA("Model") and not Players:GetPlayerFromCharacter(cur) then
-			if matchesKeywords(cur.Name, Config.GenKeywords) or matchesKeywords(cur.Name, Config.MapObjKeywords) or hasGeneratorChildSignature(cur) then
-				bestModel = cur
-				break
+			if matchesKeywords(cur.Name, Config.GenKeywords) or matchesKeywords(cur.Name, Config.MapObjKeywords) then
+				return cur
 			elseif not bestModel then
 				bestModel = cur
 			end
@@ -1236,7 +1182,7 @@ end
 
 local function scanWorldSafe(forceRescan)
 	local now = os.clock()
-	if ScannedWorld and not forceRescan and (now - LastWorldRescan) < 5 then
+	if ScannedWorld and not forceRescan and (now - LastWorldRescan) < 10 then
 		return
 	end
 	ScannedWorld = true
@@ -1259,9 +1205,9 @@ local function scanWorldSafe(forceRescan)
 		end
 
 		local canonical = getCanonicalWorldTarget(inst)
-		local descText = getInstanceDescriptorText(inst) .. " " .. getInstanceDescriptorText(canonical)
+		local descText = getQuickDescriptorText(inst) .. " " .. getQuickDescriptorText(canonical)
 
-		if #CachedGens < 36 and (isLikelyGeneratorModel(canonical) or matchesKeywords(descText, Config.GenKeywords)) then
+		if #CachedGens < 28 and matchesKeywords(descText, Config.GenKeywords) then
 			local target = canonical or inst
 			if not seenGens[target] and getAdorneePart(target) then
 				seenGens[target] = true
@@ -1270,7 +1216,7 @@ local function scanWorldSafe(forceRescan)
 			return
 		end
 
-		if #CachedMapObjs < 56 and matchesKeywords(descText, Config.MapObjKeywords) then
+		if #CachedMapObjs < 40 and matchesKeywords(descText, Config.MapObjKeywords) then
 			local target = canonical or inst
 			local lbl = classifyMapObject(descText)
 			if not seenMaps[target] and getAdorneePart(target) then
@@ -1280,7 +1226,7 @@ local function scanWorldSafe(forceRescan)
 			return
 		end
 
-		if #CachedBloodObjs < 35 and matchesKeywords(descText, Config.BloodKeywords) then
+		if #CachedBloodObjs < 25 and matchesKeywords(descText, Config.BloodKeywords) then
 			if not seenBlood[inst] and getAdorneePart(inst) then
 				seenBlood[inst] = true
 				table.insert(CachedBloodObjs, inst)
@@ -1320,16 +1266,10 @@ local function scanWorldSafe(forceRescan)
 		end
 	end
 
-	local palletCount = 0
-	for _, item in ipairs(CachedMapObjs) do
-		if item.Label == "PALLET" then
-			palletCount += 1
-		end
-	end
-	setCfgStatus(string.format("Scan: %d gens, %d pallets, %d map", #CachedGens, palletCount, #CachedMapObjs))
+	setCfgStatus(string.format("Scan: %d Gen, %d Map", #CachedGens, #CachedMapObjs))
 end
 
-local function updateWorldESP(forceRescan)
+local function updateWorldESP(forceRescan, rebuild)
 	if not (State.GeneratorsESP or State.MapObjectsESP or State.BloodScratchESP) then
 		clearVisualTable(GenVisuals)
 		clearVisualTable(MapObjVisuals)
@@ -1342,7 +1282,7 @@ local function updateWorldESP(forceRescan)
 	if State.GeneratorsESP then
 		local col = Config.GenColor
 		for idx, g in ipairs(CachedGens) do
-			setEntityVisual(GenVisuals, idx, g, "GEN #" .. tostring(idx), col, idx <= Config.MaxGenHighlights, false)
+			setEntityVisual(GenVisuals, idx, g, "Gen", col, idx <= Config.MaxGenHighlights, rebuild)
 		end
 	else
 		clearVisualTable(GenVisuals)
@@ -1351,7 +1291,7 @@ local function updateWorldESP(forceRescan)
 	if State.MapObjectsESP then
 		local col = Config.MapObjColor
 		for idx, item in ipairs(CachedMapObjs) do
-			setEntityVisual(MapObjVisuals, idx, item.Inst, item.Label, col, idx <= Config.MaxMapHighlights, false)
+			setEntityVisual(MapObjVisuals, idx, item.Inst, item.Label, col, idx <= Config.MaxMapHighlights, rebuild)
 		end
 	else
 		clearVisualTable(MapObjVisuals)
@@ -1360,7 +1300,7 @@ local function updateWorldESP(forceRescan)
 	if State.BloodScratchESP then
 		local col = Config.BloodColor
 		for idx, b in ipairs(CachedBloodObjs) do
-			setEntityVisual(BloodVisuals, idx, b, "TRACK", col, false, false)
+			setEntityVisual(BloodVisuals, idx, b, "Track", col, false, rebuild)
 		end
 	else
 		clearVisualTable(BloodVisuals)
@@ -1370,7 +1310,7 @@ end
 local function refreshAllVisuals(forceRebuild)
 	updateSurvivorESP(forceRebuild)
 	updateKillerESP(forceRebuild)
-	updateWorldESP(false)
+	updateWorldESP(false, forceRebuild)
 	updateOverlayBoxes()
 	updateScriptUserHats(forceRebuild)
 
@@ -1575,7 +1515,7 @@ local function tickAutoSkillCheck()
 				continue
 			end
 			checked += 1
-			if checked > 2200 then
+			if checked > 1800 then
 				break
 			end
 			if desc:IsA("GuiObject") and desc.Visible and desc.AbsoluteSize.Magnitude > 1.5 then
@@ -1632,7 +1572,6 @@ local function tickAutoSkillCheck()
 		prevNeedleAngle = nil
 		prevNeedleTime = nil
 		sendKeyTap(SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space)
-		setCfgStatus(string.format("SkillCheck HIT [%s] ang=%.0f arc=%.0f", (SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space).Name, checkAngle, targetAngle))
 	end
 end
 
@@ -1876,7 +1815,7 @@ local function executeSwingTpNow(token, candidates, targetStep)
 			root.CFrame = tpCf
 			hum:ChangeState(Enum.HumanoidStateType.Running)
 		end)
-		setCfgStatus(string.format("Swing TP! [%.1fm]", actualDist))
+		setCfgStatus(string.format("Swing TP [%.1fm]", actualDist))
 	end
 end
 
@@ -2068,7 +2007,7 @@ local function findHitRemote(char, forceScan)
 		if root then
 			for _, desc in ipairs(root:GetDescendants()) do
 				scanned += 1
-				if scanned > 900 then
+				if scanned > 700 then
 					break
 				end
 				if isLikelyHitRemote(desc) then
@@ -2357,7 +2296,7 @@ local function tickAutoHit()
 
 	lastAttack = now
 	local viaMode = performKillerAttack(char, hum, target)
-	setCfgStatus(string.format("AutoHit [%s] -> %s [%.1fm]", viaMode, target.Player.Name, distToPred))
+	setCfgStatus(string.format("AutoHit [%s] -> %s", viaMode, target.Player.Name))
 end
 
 local function tickAutoPickupHook()
@@ -2382,7 +2321,7 @@ local function tickAutoPickupHook()
 			if sRoot and (sRoot.Position - root.Position).Magnitude <= Config.PickupRadius then
 				for _, desc in ipairs(plr.Character:GetDescendants()) do
 					checked += 1
-					if checked > 60 then
+					if checked > 45 then
 						break
 					end
 					if desc:IsA("ProximityPrompt") and desc.Enabled then
@@ -3391,7 +3330,7 @@ local function createMenu()
 	end)
 	rescanBtn.MouseButton1Click:Connect(function()
 		setCursorOnRow(rescanBtn, 314, visLeft)
-		updateWorldESP(true)
+		updateWorldESP(true, true)
 		refreshAllVisuals(true)
 	end)
 
@@ -3411,7 +3350,6 @@ local function createMenu()
 		refreshAllVisuals(false)
 	end)
 
-	-- Полноценный Color Picker в правой карточке Visuals
 	local pickerBox = Instance.new("Frame")
 	pickerBox.Size = UDim2.new(1, -24, 0, 146)
 	pickerBox.Position = UDim2.fromOffset(12, 132)
@@ -3850,7 +3788,7 @@ local function createMenu()
 	cfgStat.Size = UDim2.new(1, -24, 0, 44)
 	cfgStat.Position = UDim2.fromOffset(12, 194)
 	cfgStat.BackgroundTransparency = 1
-	cfgStat.Text = "Status: Ready (Gen/Pallet ESP + Picker + Cfg)"
+	cfgStat.Text = "Status: Ready (Fast Gen Tag + Low-Lag Scan)"
 	cfgStat.TextColor3 = Color3.fromRGB(145, 156, 178)
 	cfgStat.Font = Enum.Font.Gotham
 	cfgStat.TextSize = 11
@@ -4010,16 +3948,13 @@ task.spawn(function()
 		if State.AntiHit then
 			pcall(tickAntiHit)
 		end
-		if tickIdx % 3 == 0 then
+		if tickIdx % 4 == 0 then
 			hue = (hue + 0.015) % 1
 			pulsePhase += 0.25
 			if HackerLabel and HackerLabel.Parent then
 				pcall(function()
 					HackerLabel.TextColor3 = Color3.fromHSV(hue, 0.85, 1)
 				end)
-			end
-			if State.GeneratorsESP or State.MapObjectsESP or State.BloodScratchESP then
-				pcall(updateWorldESP, false)
 			end
 			local curChams = ChamsModes[Config.ChamsModeIdx] or "Solid"
 			if (curChams == "Pulse" or curChams == "Scanline") and (State.SurvivorsESP or State.KillerESP) then
@@ -4037,9 +3972,12 @@ task.spawn(function()
 			if State.AutoPickupHook then
 				pcall(tickAutoPickupHook)
 			end
-			if tickIdx % 30 == 0 then
+			if tickIdx % 40 == 0 then
 				pcall(announceScriptPresence)
 				pcall(updateScriptUserHats, false)
+				if State.GeneratorsESP or State.MapObjectsESP or State.BloodScratchESP then
+					pcall(updateWorldESP, false, false)
+				end
 			end
 		end
 	end
