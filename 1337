@@ -1,4 +1,4 @@
--- Район насилия / Violence District: RafSimmonsTeam Full Edition (Remote/Tool/Input AutoHit + Accurate Distance + Script User Hat System + Swing TP Anti Hit + Persistent Binds + loading 1337jr + GitHub 1337 Updater)
+-- Район насилия / Violence District: RafSimmonsTeam Full Edition (Fixed Gen/Pallet ESP + 6 Chams Modes + Color Picker + File/Memory Configs + 4 Hat Styles + Reworked SkillCheck + Swing TP Delay)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
@@ -105,17 +105,29 @@ local function sendMouseAttack(x, y)
 	end)
 end
 
-local ColorPresets = {
-	Color3.fromRGB(45, 220, 140), -- Зелёный
-	Color3.fromRGB(255, 55, 70),  -- Красный
-	Color3.fromRGB(255, 205, 65), -- Жёлтый
-	Color3.fromRGB(45, 135, 255), -- Синий
-	Color3.fromRGB(225, 95, 235), -- Розовый
-	Color3.fromRGB(245, 248, 255),-- Белый
-	Color3.fromRGB(45, 225, 235), -- Бирюзовый
+local ColorPaletteHues = {
+	{ name = "Emerald", h = 0.42 },
+	{ name = "Crimson", h = 0.98 },
+	{ name = "Amber",   h = 0.12 },
+	{ name = "Azure",   h = 0.59 },
+	{ name = "Violet",  h = 0.78 },
+	{ name = "Cyan",    h = 0.50 },
+	{ name = "Coral",   h = 0.03 },
+	{ name = "Lime",    h = 0.27 },
 }
 
-local ChamsModes = { "Solid", "Outline", "Pulse", "X-Ray" }
+local ColorTargets = {
+	{ key = "Survivors", label = "Survivors", cfgKey = "SurvColor" },
+	{ key = "Killer",    label = "Killer",    cfgKey = "KillColor" },
+	{ key = "Generators",label = "Generators",cfgKey = "GenColor" },
+	{ key = "MapObj",    label = "MapObj",    cfgKey = "MapObjColor" },
+	{ key = "Blood",     label = "Blood",     cfgKey = "BloodColor" },
+	{ key = "Repair",    label = "Repair",    cfgKey = "RepairColor" },
+	{ key = "Hat",       label = "Hat",       cfgKey = "HatColor" },
+}
+
+local ChamsModes = { "Solid", "Outline", "Pulse", "X-Ray", "Glass", "Scanline" }
+local HatStyles = { "TopHat", "VisorCap", "Crown", "Halo" }
 local SkillActionKeys = { Enum.KeyCode.Space, Enum.KeyCode.E, Enum.KeyCode.F }
 local AntiHitModes = { "Smart Dash", "Strafe", "Swing TP" }
 local AutoHitModes = { "Auto", "Remote", "Tool", "Input" }
@@ -158,8 +170,8 @@ local Config = {
 		"repair", "fix", "power", "turbine", "panel", "ген", "турб", "почин"
 	},
 	MapObjKeywords = {
-		"exit", "gate", "escape", "hatch", "trapdoor", "pallet", "window", "vault",
-		"выход", "ворот", "люк", "палет", "окн"
+		"exit", "gate", "escape", "hatch", "trapdoor", "pallet", "window", "vault", "drop", "plank",
+		"выход", "ворот", "люк", "палет", "окн", "доск"
 	},
 	BloodKeywords = {
 		"blood", "scratch", "trail", "step", "noise", "loud", "puddle",
@@ -174,26 +186,33 @@ local Config = {
 		"удар", "атак", "замах", "урон"
 	},
 
-	SurvColorIdx = 1,
-	KillColorIdx = 2,
-	GenColorIdx = 3,
-	MapObjColorIdx = 7,
-	BloodColorIdx = 5,
-	RepairColorIdx = 4,
-	HatColorIdx = 4,
+	SurvColor = Color3.fromRGB(45, 220, 140),
+	KillColor = Color3.fromRGB(255, 55, 70),
+	GenColor = Color3.fromRGB(255, 205, 65),
+	MapObjColor = Color3.fromRGB(45, 225, 235),
+	BloodColor = Color3.fromRGB(225, 95, 235),
+	RepairColor = Color3.fromRGB(45, 135, 255),
+	HatColor = Color3.fromRGB(45, 135, 255),
+
+	PickerTargetIdx = 3,
+	PickerHue = 0.12,
+	PickerSat = 0.85,
+	PickerVal = 1.0,
 
 	ChamsModeIdx = 1,
+	HatStyleIdx = 1,
 	SkillKeyIdx = 1,
-	SkillHitWindow = 16,
+	SkillHitWindow = 24,
 	FillAlpha = 0.62,
 
 	AntiHitModeIdx = 3,
 	AntiHitRadius = 17,
 	DodgeStep = 8.5,
-	SwingTpDist = 7.5,
+	SwingTpDist = 8.5,
+	SwingTpDelay = 0.06,
 	AntiHitCooldown = 0.24,
 
-	AutoHitModeIdx = 1, -- 1=Auto, 2=Remote, 3=Tool, 4=Input
+	AutoHitModeIdx = 1,
 	HitRemoteName = "",
 	EquipHitTool = true,
 	AutoHitRadius = 11.5,
@@ -204,14 +223,14 @@ local Config = {
 
 	SmartRepairPauseDist = 18,
 	PickupRadius = 9,
-	SkillCheckCooldown = 0.28,
-	MaxGenHighlights = 10,
-	MaxMapHighlights = 12,
-	MaxScanNodes = 1400,
+	SkillCheckCooldown = 0.22,
+	MaxGenHighlights = 16,
+	MaxMapHighlights = 20,
+	MaxScanNodes = 4500,
 }
 
 local GitHubUpdater = {
-	Version = "1.4.8",
+	Version = "1.5.1",
 	ScriptUrl = "https://raw.githubusercontent.com/nerestbot-dot/dbdrobloxcheats/main/1337",
 	Checking = false,
 }
@@ -228,14 +247,16 @@ local CachedGens = {}
 local CachedMapObjs = {}
 local CachedBloodObjs = {}
 local ScannedWorld = false
+local LastWorldRescan = 0
 
 local CachedHitRemote = nil
 local LastRemoteScan = 0
 
 local SavedLighting = nil
+local ConfigDir = "RafSimmonsTeam_Configs"
 local MemoryConfigs = {
-	legit = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=false;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=false;AntiHit=true;AutoHit=false;AutoPickupHook=false;FPSBoost=true;ChamsModeIdx=1;SkillKeyIdx=1;AntiHitModeIdx=3;AutoHitModeIdx=1",
-	rage = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=true;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=true;AntiHit=true;AutoHit=true;AutoPickupHook=true;FPSBoost=true;ChamsModeIdx=4;SkillKeyIdx=1;AntiHitModeIdx=3;AutoHitModeIdx=1",
+	legit = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=false;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=false;AntiHit=true;AutoHit=false;AutoPickupHook=false;FPSBoost=true;ChamsModeIdx=1;HatStyleIdx=1;SkillKeyIdx=1;AntiHitModeIdx=3;AutoHitModeIdx=1;SwingTpDelay=0.06",
+	rage = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=true;RepairHighlight=true;BoxESP=true;ScriptUsersHat=true;ShowSelfHat=true;AutoSkillCheck=true;SmartRepair=true;AntiHit=true;AutoHit=true;AutoPickupHook=true;FPSBoost=true;ChamsModeIdx=4;HatStyleIdx=3;SkillKeyIdx=1;AntiHitModeIdx=3;AutoHitModeIdx=1;SwingTpDelay=0.04",
 }
 
 local MenuGui = nil
@@ -261,6 +282,7 @@ local prevNeedleTime = nil
 local isHoldingRepair = false
 local pulsePhase = 0
 local lastStrafeSide = 1
+local pendingSwingTpToken = 0
 
 local RayParams = RaycastParams.new()
 RayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -387,7 +409,39 @@ local function showLoadingScreen(durationSec, customLabel)
 	LoaderGui = nil
 end
 
--- Система игроков скрипта и 3D-шляпа соскриптом
+local function isKillerPlayer(plr)
+	if not plr then
+		return false
+	end
+	if plr.Team then
+		local tn = string.lower(plr.Team.Name)
+		if string.find(tn, "kill", 1, true)
+			or string.find(tn, "murder", 1, true)
+			or string.find(tn, "hunt", 1, true)
+			or string.find(tn, "маньяк", 1, true)
+			or string.find(tn, "убий", 1, true)
+		then
+			return true
+		end
+	end
+	local char = plr.Character
+	if char then
+		local flag = char:FindFirstChild("IsKiller") or char:FindFirstChild("Role") or char:FindFirstChild("Killer")
+		if flag then
+			if flag:IsA("BoolValue") and flag.Value == true then
+				return true
+			elseif flag:IsA("StringValue") then
+				local fv = string.lower(flag.Value)
+				if string.find(fv, "kill", 1, true) or string.find(fv, "маньяк", 1, true) then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- Система игроков скрипта и разновидности шляп
 local function announceScriptPresence()
 	pcall(function()
 		LocalPlayer:SetAttribute("RafSimmonsTeam_1337jr", os.clock())
@@ -473,11 +527,112 @@ local function createStyledHatPart(parentModel, sizeVec, cf, col, mat, transp)
 	p.CanQuery = false
 	p.Massless = true
 	p.CastShadow = false
+	p.LocalTransparencyModifier = 0
 	p.Parent = parentModel
 	return p
 end
 
-local function attachScriptHatToPlayer(plr, accentCol)
+local function weldHatParts(anchor, parts)
+	local prev = anchor
+	for _, part in ipairs(parts) do
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = prev
+		w.Part1 = part
+		w.Parent = part
+		prev = part
+	end
+end
+
+local function buildHatVariantParts(styleName, hatModel, baseCf, accentCol)
+	local darkCol = Color3.fromRGB(18, 20, 26)
+	local trimCol = Color3.fromRGB(235, 244, 255)
+	local pieces = {}
+	local mainAdornee = nil
+
+	if styleName == "VisorCap" then
+		local capShell = createStyledHatPart(hatModel, Vector3.new(1.24, 0.56, 1.24), baseCf * CFrame.new(0, 0.25, 0), accentCol, Enum.Material.SmoothPlastic, 0.08)
+		local visor = createStyledHatPart(hatModel, Vector3.new(1.18, 0.10, 0.72), baseCf * CFrame.new(0, 0.06, -0.82), darkCol, Enum.Material.SmoothPlastic, 0.05)
+		local button = createStyledHatPart(hatModel, Vector3.new(0.24, 0.12, 0.24), baseCf * CFrame.new(0, 0.58, 0), trimCol, Enum.Material.Neon, 0.15)
+		pieces = { capShell, visor, button }
+		mainAdornee = capShell
+	elseif styleName == "Crown" then
+		local baseRing = createStyledHatPart(hatModel, Vector3.new(1.36, 0.22, 1.36), baseCf * CFrame.new(0, 0.12, 0), accentCol, Enum.Material.Neon, 0.12)
+		local spikeFront = createStyledHatPart(hatModel, Vector3.new(0.24, 0.52, 0.24), baseCf * CFrame.new(0, 0.44, -0.52), trimCol, Enum.Material.Neon, 0.10)
+		local spikeBack = createStyledHatPart(hatModel, Vector3.new(0.24, 0.46, 0.24), baseCf * CFrame.new(0, 0.41, 0.52), trimCol, Enum.Material.Neon, 0.10)
+		local spikeLeft = createStyledHatPart(hatModel, Vector3.new(0.24, 0.46, 0.24), baseCf * CFrame.new(-0.52, 0.41, 0), trimCol, Enum.Material.Neon, 0.10)
+		local spikeRight = createStyledHatPart(hatModel, Vector3.new(0.24, 0.46, 0.24), baseCf * CFrame.new(0.52, 0.41, 0), trimCol, Enum.Material.Neon, 0.10)
+		pieces = { baseRing, spikeFront, spikeBack, spikeLeft, spikeRight }
+		mainAdornee = baseRing
+	elseif styleName == "Halo" then
+		local ring = createStyledHatPart(hatModel, Vector3.new(1.48, 0.14, 1.48), baseCf * CFrame.new(0, 0.48, 0), accentCol, Enum.Material.Neon, 0.10)
+		local core = createStyledHatPart(hatModel, Vector3.new(0.32, 0.32, 0.32), baseCf * CFrame.new(0, 0.48, -0.78), trimCol, Enum.Material.Neon, 0.12)
+		pieces = { ring, core }
+		mainAdornee = ring
+	else
+		local brim = createStyledHatPart(hatModel, Vector3.new(1.85, 0.12, 1.85), baseCf, darkCol, Enum.Material.SmoothPlastic, 0.05)
+		local crown = createStyledHatPart(hatModel, Vector3.new(1.12, 0.72, 1.12), baseCf * CFrame.new(0, 0.40, 0), accentCol, Enum.Material.Neon, 0.18)
+		local band = createStyledHatPart(hatModel, Vector3.new(1.18, 0.16, 1.18), baseCf * CFrame.new(0, 0.12, 0), darkCol, Enum.Material.SmoothPlastic, 0.05)
+		pieces = { brim, crown, band }
+		mainAdornee = crown
+	end
+
+	return pieces, mainAdornee
+end
+
+local function setHatEntryVisibility(entry, visible)
+	if not entry then
+		return
+	end
+	pcall(function()
+		if entry.Tag then
+			entry.Tag.Enabled = visible
+		end
+		if entry.Pieces then
+			for _, part in ipairs(entry.Pieces) do
+				if part and part.Parent then
+					part.LocalTransparencyModifier = visible and 0 or 1
+				end
+			end
+		end
+	end)
+end
+
+local function shouldHideHatForView(plr, entry)
+	if isKillerPlayer(LocalPlayer) then
+		return true
+	end
+
+	local cam = Workspace.CurrentCamera
+	local anchor = entry and entry.Anchor
+	if not cam or not anchor or not anchor.Parent then
+		return false
+	end
+
+	local hatPos = anchor.Position + Vector3.new(0, 0.75, 0)
+	local toHat = hatPos - cam.CFrame.Position
+	local dist = toHat.Magnitude
+
+	if dist < 3.8 then
+		return true
+	end
+
+	if dist < 6.5 and toHat.Unit:Dot(cam.CFrame.LookVector) > 0.72 then
+		return true
+	end
+
+	return false
+end
+
+local function updateHatViewVisibility()
+	for _, entry in pairs(ScriptUserHats) do
+		if entry and entry.Model and entry.Model.Parent then
+			local hide = shouldHideHatForView(entry.Player, entry)
+			setHatEntryVisibility(entry, not hide)
+		end
+	end
+end
+
+local function attachScriptHatToPlayer(plr, accentCol, styleName, forceRebuild)
 	local char = plr and plr.Character
 	if not char or not char.Parent then
 		return
@@ -488,34 +643,33 @@ local function attachScriptHatToPlayer(plr, accentCol)
 	end
 
 	local existing = ScriptUserHats[plr]
-	if existing and existing.Anchor == anchor and existing.Model and existing.Model.Parent == char then
-		if existing.Crown then
-			pcall(function()
-				existing.Crown.Color = accentCol
-			end)
-		end
-		if existing.Band then
-			pcall(function()
-				existing.Band.Color = accentCol
-			end)
-		end
-		if existing.Stroke then
-			pcall(function()
+	if existing and not forceRebuild and existing.Style == styleName and existing.Anchor == anchor and existing.Model and existing.Model.Parent == char then
+		pcall(function()
+			if existing.AccentParts then
+				for _, ap in ipairs(existing.AccentParts) do
+					if ap and ap.Parent then
+						ap.Color = accentCol
+					end
+				end
+			end
+			if existing.Stroke then
 				existing.Stroke.Color = accentCol
-			end)
-		end
+			end
+		end)
 		return
 	end
 
 	clearHatEntry(existing)
 
 	local entry = {
+		Player = plr,
 		Anchor = anchor,
+		Style = styleName,
 		Model = nil,
 		Tag = nil,
-		Crown = nil,
-		Band = nil,
 		Stroke = nil,
+		Pieces = {},
+		AccentParts = {},
 	}
 
 	pcall(function()
@@ -524,55 +678,19 @@ local function attachScriptHatToPlayer(plr, accentCol)
 		hatModel.Parent = char
 
 		local baseCf = anchor.CFrame * CFrame.new(offset)
-
-		local brim = createStyledHatPart(
-			hatModel,
-			Vector3.new(2.15, 0.14, 2.15),
-			baseCf,
-			Color3.fromRGB(18, 20, 26),
-			Enum.Material.SmoothPlastic,
-			0.05
-		)
-		local crown = createStyledHatPart(
-			hatModel,
-			Vector3.new(1.28, 0.85, 1.28),
-			baseCf * CFrame.new(0, 0.46, 0),
-			accentCol,
-			Enum.Material.Neon,
-			0.18
-		)
-		local band = createStyledHatPart(
-			hatModel,
-			Vector3.new(1.34, 0.18, 1.34),
-			baseCf * CFrame.new(0, 0.14, 0),
-			Color3.fromRGB(15, 17, 22),
-			Enum.Material.SmoothPlastic,
-			0.05
-		)
-
-		local weldBrim = Instance.new("WeldConstraint")
-		weldBrim.Part0 = anchor
-		weldBrim.Part1 = brim
-		weldBrim.Parent = brim
-
-		local weldCrown = Instance.new("WeldConstraint")
-		weldCrown.Part0 = brim
-		weldCrown.Part1 = crown
-		weldCrown.Parent = crown
-
-		local weldBand = Instance.new("WeldConstraint")
-		weldBand.Part0 = brim
-		weldBand.Part1 = band
-		weldBand.Parent = band
+		local pieces, mainAdornee = buildHatVariantParts(styleName, hatModel, baseCf, accentCol)
+		entry.Pieces = pieces
+		entry.AccentParts = { pieces[1], pieces[2] }
+		weldHatParts(anchor, pieces)
 
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "RafSimmonsTeam_HatTag"
-		bb.Adornee = crown
-		bb.Size = UDim2.fromOffset(124, 18)
-		bb.StudsOffset = Vector3.new(0, 0.95, 0)
+		bb.Adornee = mainAdornee or pieces[1]
+		bb.Size = UDim2.fromOffset(116, 17)
+		bb.StudsOffset = Vector3.new(0, 0.85, 0)
 		bb.AlwaysOnTop = true
 		bb.ResetOnSpawn = false
-		bb.Parent = crown
+		bb.Parent = mainAdornee or pieces[1]
 
 		local pill = Instance.new("Frame")
 		pill.Size = UDim2.fromScale(1, 1)
@@ -586,7 +704,7 @@ local function attachScriptHatToPlayer(plr, accentCol)
 		local txt = Instance.new("TextLabel")
 		txt.Size = UDim2.fromScale(1, 1)
 		txt.BackgroundTransparency = 1
-		txt.Text = "1337jr USER"
+		txt.Text = "1337jr [" .. styleName .. "]"
 		txt.TextColor3 = Color3.fromRGB(235, 244, 255)
 		txt.Font = Enum.Font.Code
 		txt.TextSize = 10
@@ -594,20 +712,20 @@ local function attachScriptHatToPlayer(plr, accentCol)
 
 		entry.Model = hatModel
 		entry.Tag = bb
-		entry.Crown = crown
-		entry.Band = band
 	end)
 
 	ScriptUserHats[plr] = entry
 end
 
-local function updateScriptUserHats()
+local function updateScriptUserHats(forceRebuild)
 	if not State.ScriptUsersHat then
 		clearAllScriptHats()
 		return
 	end
 
-	local col = ColorPresets[Config.HatColorIdx] or Color3.fromRGB(45, 135, 255)
+	local col = Config.HatColor or Color3.fromRGB(45, 135, 255)
+	local styleName = HatStyles[Config.HatStyleIdx] or "TopHat"
+
 	for plr, entry in pairs(ScriptUserHats) do
 		if not plr or not plr.Parent or not isScriptUser(plr) or not plr.Character or not plr.Character.Parent then
 			clearHatEntry(entry)
@@ -617,12 +735,14 @@ local function updateScriptUserHats()
 
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if isScriptUser(plr) and plr.Character then
-			attachScriptHatToPlayer(plr, col)
+			attachScriptHatToPlayer(plr, col, styleName, forceRebuild)
 		elseif ScriptUserHats[plr] then
 			clearHatEntry(ScriptUserHats[plr])
 			ScriptUserHats[plr] = nil
 		end
 	end
+
+	updateHatViewVisibility()
 end
 
 local function toggleManualScriptUserMark()
@@ -660,20 +780,26 @@ local function toggleManualScriptUserMark()
 		ManualScriptUsers[closestPlr.UserId] = true
 		setCfgStatus("Marked hat: " .. closestPlr.Name)
 	end
-	updateScriptUserHats()
+	updateScriptUserHats(true)
 end
 
+-- 6 разновидностей Chams
 local function getCurrentChamsStyle()
 	local mode = ChamsModes[Config.ChamsModeIdx] or "Solid"
 	if mode == "Outline" then
-		return 0.92, 0.05
+		return 0.95, 0.0
 	elseif mode == "Pulse" then
 		local wave = (math.sin(pulsePhase) + 1) * 0.5
-		local minA = math.clamp(Config.FillAlpha - 0.2, 0.15, 0.9)
-		local maxA = math.clamp(Config.FillAlpha + 0.2, 0.25, 0.95)
-		return minA + (maxA - minA) * wave, 0.12
+		local minA = math.clamp(Config.FillAlpha - 0.22, 0.12, 0.90)
+		local maxA = math.clamp(Config.FillAlpha + 0.22, 0.25, 0.96)
+		return minA + (maxA - minA) * wave, 0.10
 	elseif mode == "X-Ray" then
-		return 0.42, 0.0
+		return 0.35, 0.0
+	elseif mode == "Glass" then
+		return math.clamp(Config.FillAlpha * 0.65, 0.15, 0.85), 0.35
+	elseif mode == "Scanline" then
+		local wave = (math.sin(pulsePhase * 2.4) + 1) * 0.5
+		return 0.25 + (wave * 0.55), wave * 0.65
 	end
 	return Config.FillAlpha, 0.15
 end
@@ -695,38 +821,6 @@ local function ensureOverlayGui()
 	gui.Parent = parentGui
 	EspOverlayGui = gui
 	return gui
-end
-
-local function isKillerPlayer(plr)
-	if not plr then
-		return false
-	end
-	if plr.Team then
-		local tn = string.lower(plr.Team.Name)
-		if string.find(tn, "kill", 1, true)
-			or string.find(tn, "murder", 1, true)
-			or string.find(tn, "hunt", 1, true)
-			or string.find(tn, "маньяк", 1, true)
-			or string.find(tn, "убий", 1, true)
-		then
-			return true
-		end
-	end
-	local char = plr.Character
-	if char then
-		local flag = char:FindFirstChild("IsKiller") or char:FindFirstChild("Role") or char:FindFirstChild("Killer")
-		if flag then
-			if flag:IsA("BoolValue") and flag.Value == true then
-				return true
-			elseif flag:IsA("StringValue") then
-				local fv = string.lower(flag.Value)
-				if string.find(fv, "kill", 1, true) or string.find(fv, "маньяк", 1, true) then
-					return true
-				end
-			end
-		end
-	end
-	return false
 end
 
 local function isPlayerRepairing(plr)
@@ -763,7 +857,17 @@ local function getAdorneePart(inst)
 		return inst
 	end
 	if inst:IsA("Model") then
-		return inst.PrimaryPart or inst:FindFirstChild("HumanoidRootPart") or inst:FindFirstChildWhichIsA("BasePart")
+		return inst.PrimaryPart or inst:FindFirstChild("HumanoidRootPart") or inst:FindFirstChildWhichIsA("BasePart") or inst:FindFirstChildWhichIsA("BasePart", true)
+	end
+	if inst:IsA("ProximityPrompt") or inst:IsA("ClickDetector") then
+		local p = inst.Parent
+		if p and p:IsA("BasePart") then
+			return p
+		elseif p and p:IsA("Model") then
+			return p.PrimaryPart or p:FindFirstChildWhichIsA("BasePart", true)
+		elseif p then
+			return p:FindFirstAncestorWhichIsA("BasePart")
+		end
 	end
 	return nil
 end
@@ -809,7 +913,7 @@ local function setEntityVisual(mapTable, key, targetInst, tagText, accentCol, us
 	local dist = getDistanceMeters(part.Position)
 	local finalText = dist and (tagText .. " [" .. tostring(dist) .. "m]") or tagText
 
-	if existing and not forceRebuild and existing.Part == part and existing.Tag and existing.Tag.Parent then
+	if existing and not forceRebuild and existing.Part == part and existing.Target == targetInst and existing.Tag and existing.Tag.Parent then
 		existing.AccentColor = accentCol
 		if existing.Lbl then
 			existing.Lbl.Text = finalText
@@ -914,10 +1018,48 @@ local function setEntityVisual(mapTable, key, targetInst, tagText, accentCol, us
 	mapTable[key] = entry
 end
 
+local function getTargetBounds(entry)
+	local target = entry.Target
+	if target and target.Parent and target:IsA("Model") then
+		local ok, cf, size = pcall(function()
+			return target:GetBoundingBox()
+		end)
+		if ok and cf and size and size.Magnitude > 0.05 then
+			local clampedSize = Vector3.new(
+				math.clamp(size.X, 0.6, 24),
+				math.clamp(size.Y, 0.8, 24),
+				math.clamp(size.Z, 0.6, 24)
+			)
+			return cf, clampedSize
+		end
+	end
+	local part = entry.Part
+	if part and part.Parent and part:IsA("BasePart") then
+		local s = part.Size
+		if Players:GetPlayerFromCharacter(part.Parent) then
+			s = Vector3.new(math.max(s.X, 2.2), math.max(s.Y, 5.0), math.max(s.Z, 1.4))
+		end
+		return part.CFrame, s
+	end
+	return nil, nil
+end
+
+local CornerOffsets = {
+	Vector3.new(-0.5, -0.5, -0.5),
+	Vector3.new(-0.5, -0.5,  0.5),
+	Vector3.new(-0.5,  0.5, -0.5),
+	Vector3.new(-0.5,  0.5,  0.5),
+	Vector3.new( 0.5, -0.5, -0.5),
+	Vector3.new( 0.5, -0.5,  0.5),
+	Vector3.new( 0.5,  0.5, -0.5),
+	Vector3.new( 0.5,  0.5,  0.5),
+}
+
 local function updateOverlayBoxes()
 	local cam = Workspace.CurrentCamera
 	local showBoxes = State.BoxESP and cam ~= nil
 	local tables = { SurvivorVisuals, KillerVisuals, GenVisuals, MapObjVisuals, BloodVisuals }
+	local vp = cam and cam.ViewportSize or Vector2.new(1920, 1080)
 
 	for _, tbl in ipairs(tables) do
 		for _, entry in pairs(tbl) do
@@ -926,21 +1068,45 @@ local function updateOverlayBoxes()
 				if not showBoxes or not entry.Part or not entry.Part.Parent then
 					box.Visible = false
 				else
-					local pos = entry.Part.Position
-					local topWorld = pos + Vector3.new(0, 2.3, 0)
-					local botWorld = pos - Vector3.new(0, 2.5, 0)
-					local topScreen, topVis = cam:WorldToViewportPoint(topWorld)
-					local botScreen, botVis = cam:WorldToViewportPoint(botWorld)
-					local centerScreen, centerVis = cam:WorldToViewportPoint(pos)
-
-					if (topVis or botVis or centerVis) and centerScreen.Z > 0 and centerScreen.Z <= 240 then
-						local h = math.clamp(math.abs(botScreen.Y - topScreen.Y), 16, 260)
-						local w = math.clamp(h * 0.62, 14, 190)
-						box.Size = UDim2.fromOffset(w, h)
-						box.Position = UDim2.fromOffset(centerScreen.X - w * 0.5, centerScreen.Y - h * 0.5)
-						box.Visible = true
-					else
+					local cf, boundsSize = getTargetBounds(entry)
+					if not cf or not boundsSize then
 						box.Visible = false
+					else
+						local minX, minY = math.huge, math.huge
+						local maxX, maxY = -math.huge, -math.huge
+						local anyInFront = false
+
+						for _, off in ipairs(CornerOffsets) do
+							local worldCorner = cf * Vector3.new(
+								off.X * boundsSize.X,
+								off.Y * boundsSize.Y,
+								off.Z * boundsSize.Z
+							)
+							local sp = cam:WorldToViewportPoint(worldCorner)
+							if sp.Z > 0.1 then
+								anyInFront = true
+								if sp.X < minX then minX = sp.X end
+								if sp.Y < minY then minY = sp.Y end
+								if sp.X > maxX then maxX = sp.X end
+								if sp.Y > maxY then maxY = sp.Y end
+							end
+						end
+
+						if not anyInFront or maxX < 0 or minX > vp.X or maxY < 0 or minY > vp.Y then
+							box.Visible = false
+						else
+							minX = math.clamp(minX, -200, vp.X + 200)
+							maxX = math.clamp(maxX, -200, vp.X + 200)
+							minY = math.clamp(minY, -200, vp.Y + 200)
+							maxY = math.clamp(maxY, -200, vp.Y + 200)
+
+							local w = math.clamp(maxX - minX, 8, 900)
+							local h = math.clamp(maxY - minY, 10, 900)
+
+							box.Size = UDim2.fromOffset(w, h)
+							box.Position = UDim2.fromOffset(minX, minY)
+							box.Visible = true
+						end
 					end
 				end
 			end
@@ -949,8 +1115,8 @@ local function updateOverlayBoxes()
 end
 
 local function updateSurvivorESP(rebuild)
-	local baseCol = ColorPresets[Config.SurvColorIdx]
-	local repairCol = ColorPresets[Config.RepairColorIdx]
+	local baseCol = Config.SurvColor
+	local repairCol = Config.RepairColor
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local show = State.SurvivorsESP and plr ~= LocalPlayer and not isKillerPlayer(plr) and plr.Character
 		if show then
@@ -965,7 +1131,7 @@ local function updateSurvivorESP(rebuild)
 end
 
 local function updateKillerESP(rebuild)
-	local col = ColorPresets[Config.KillColorIdx]
+	local col = Config.KillColor
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local show = State.KillerESP and plr ~= LocalPlayer and isKillerPlayer(plr) and plr.Character
 		setEntityVisual(KillerVisuals, plr, show and plr.Character or nil, "[KILLER] " .. plr.Name, col, true, rebuild)
@@ -982,6 +1148,48 @@ local function matchesKeywords(name, list)
 	return false
 end
 
+local function getInstanceDescriptorText(inst)
+	if not inst then
+		return ""
+	end
+	local parts = { tostring(inst.Name or "") }
+	if inst:IsA("ProximityPrompt") then
+		table.insert(parts, tostring(inst.ActionText or ""))
+		table.insert(parts, tostring(inst.ObjectText or ""))
+	end
+	pcall(function()
+		for attrName, attrVal in pairs(inst:GetAttributes()) do
+			table.insert(parts, tostring(attrName))
+			table.insert(parts, tostring(attrVal))
+		end
+	end)
+	return string.lower(table.concat(parts, " "))
+end
+
+local function hasGeneratorChildSignature(container)
+	if not container then
+		return false
+	end
+	for _, ch in ipairs(container:GetDescendants()) do
+		if ch:IsA("ProximityPrompt") or ch:IsA("ClickDetector") then
+			return true
+		end
+		if ch:IsA("NumberValue") or ch:IsA("IntValue") or ch:IsA("BoolValue") or ch:IsA("StringValue") then
+			local n = string.lower(ch.Name)
+			if string.find(n, "prog", 1, true)
+				or string.find(n, "repair", 1, true)
+				or string.find(n, "fix", 1, true)
+				or string.find(n, "charge", 1, true)
+				or string.find(n, "gen", 1, true)
+				or string.find(n, "percent", 1, true)
+			then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function isLikelyGeneratorModel(model)
 	if not model or not model:IsA("Model") or Players:GetPlayerFromCharacter(model) then
 		return false
@@ -989,31 +1197,16 @@ local function isLikelyGeneratorModel(model)
 	if matchesKeywords(model.Name, Config.GenKeywords) then
 		return true
 	end
-	local hasPrompt = false
-	local hasProgress = false
-	local partCount = 0
-	for _, ch in ipairs(model:GetChildren()) do
-		if ch:IsA("BasePart") then
-			partCount += 1
-		elseif ch:IsA("ProximityPrompt") or ch:IsA("ClickDetector") then
-			hasPrompt = true
-		elseif ch:IsA("NumberValue") or ch:IsA("IntValue") or ch:IsA("BoolValue") then
-			local n = string.lower(ch.Name)
-			if string.find(n, "prog", 1, true) or string.find(n, "repair", 1, true) or string.find(n, "fix", 1, true) or string.find(n, "charge", 1, true) then
-				hasProgress = true
-			end
-		end
-	end
-	return partCount >= 2 and (hasPrompt or hasProgress)
+	return hasGeneratorChildSignature(model)
 end
 
-local function classifyMapObject(name)
-	local low = string.lower(tostring(name or ""))
+local function classifyMapObject(textOrName)
+	local low = string.lower(tostring(textOrName or ""))
 	if string.find(low, "hatch", 1, true) or string.find(low, "trapdoor", 1, true) or string.find(low, "люк", 1, true) then
 		return "HATCH"
 	elseif string.find(low, "exit", 1, true) or string.find(low, "gate", 1, true) or string.find(low, "escape", 1, true) or string.find(low, "выход", 1, true) or string.find(low, "ворот", 1, true) then
 		return "EXIT"
-	elseif string.find(low, "pallet", 1, true) or string.find(low, "палет", 1, true) then
+	elseif string.find(low, "pallet", 1, true) or string.find(low, "палет", 1, true) or string.find(low, "drop", 1, true) or string.find(low, "plank", 1, true) or string.find(low, "доск", 1, true) then
 		return "PALLET"
 	elseif string.find(low, "window", 1, true) or string.find(low, "vault", 1, true) or string.find(low, "окн", 1, true) then
 		return "VAULT"
@@ -1021,19 +1214,81 @@ local function classifyMapObject(name)
 	return "OBJ"
 end
 
+local function getCanonicalWorldTarget(node)
+	if not node then
+		return nil
+	end
+	local cur = node
+	local bestModel = nil
+	while cur and cur ~= Workspace do
+		if cur:IsA("Model") and not Players:GetPlayerFromCharacter(cur) then
+			if matchesKeywords(cur.Name, Config.GenKeywords) or matchesKeywords(cur.Name, Config.MapObjKeywords) or hasGeneratorChildSignature(cur) then
+				bestModel = cur
+				break
+			elseif not bestModel then
+				bestModel = cur
+			end
+		end
+		cur = cur.Parent
+	end
+	return bestModel or node
+end
+
 local function scanWorldSafe(forceRescan)
-	if ScannedWorld and not forceRescan then
+	local now = os.clock()
+	if ScannedWorld and not forceRescan and (now - LastWorldRescan) < 5 then
 		return
 	end
 	ScannedWorld = true
+	LastWorldRescan = now
 	table.clear(CachedGens)
 	table.clear(CachedMapObjs)
 	table.clear(CachedBloodObjs)
 
-	local seen = {}
+	local seenGens = {}
+	local seenMaps = {}
+	local seenBlood = {}
 	local visited = 0
 
-	local function visitNode(node, depth)
+	local function registerCandidate(inst)
+		if not inst or not inst.Parent then
+			return
+		end
+		if Players:GetPlayerFromCharacter(inst) or Players:GetPlayerFromCharacter(inst.Parent) then
+			return
+		end
+
+		local canonical = getCanonicalWorldTarget(inst)
+		local descText = getInstanceDescriptorText(inst) .. " " .. getInstanceDescriptorText(canonical)
+
+		if #CachedGens < 36 and (isLikelyGeneratorModel(canonical) or matchesKeywords(descText, Config.GenKeywords)) then
+			local target = canonical or inst
+			if not seenGens[target] and getAdorneePart(target) then
+				seenGens[target] = true
+				table.insert(CachedGens, target)
+			end
+			return
+		end
+
+		if #CachedMapObjs < 56 and matchesKeywords(descText, Config.MapObjKeywords) then
+			local target = canonical or inst
+			local lbl = classifyMapObject(descText)
+			if not seenMaps[target] and getAdorneePart(target) then
+				seenMaps[target] = true
+				table.insert(CachedMapObjs, { Inst = target, Label = lbl })
+			end
+			return
+		end
+
+		if #CachedBloodObjs < 35 and matchesKeywords(descText, Config.BloodKeywords) then
+			if not seenBlood[inst] and getAdorneePart(inst) then
+				seenBlood[inst] = true
+				table.insert(CachedBloodObjs, inst)
+			end
+		end
+	end
+
+	local function visitNode(node)
 		if visited >= Config.MaxScanNodes then
 			return
 		end
@@ -1042,64 +1297,36 @@ local function scanWorldSafe(forceRescan)
 			return
 		end
 
-		if node:IsA("Model") then
-			if #CachedGens < 20 and isLikelyGeneratorModel(node) then
-				if not seen[node] then
-					seen[node] = true
-					table.insert(CachedGens, node)
-				end
-				return
-			elseif #CachedMapObjs < 32 and matchesKeywords(node.Name, Config.MapObjKeywords) then
-				if not seen[node] then
-					seen[node] = true
-					table.insert(CachedMapObjs, { Inst = node, Label = classifyMapObject(node.Name) })
-				end
-				return
-			end
-		elseif node:IsA("BasePart") then
-			if #CachedGens < 20 and matchesKeywords(node.Name, Config.GenKeywords) then
-				local pm = node:FindFirstAncestorOfClass("Model")
-				local target = (pm and not Players:GetPlayerFromCharacter(pm)) and pm or node
-				if not seen[target] then
-					seen[target] = true
-					table.insert(CachedGens, target)
-				end
-				return
-			elseif #CachedMapObjs < 32 and matchesKeywords(node.Name, Config.MapObjKeywords) then
-				local pm = node:FindFirstAncestorOfClass("Model")
-				local target = (pm and not Players:GetPlayerFromCharacter(pm)) and pm or node
-				if not seen[target] then
-					seen[target] = true
-					table.insert(CachedMapObjs, { Inst = target, Label = classifyMapObject(node.Name) })
-				end
-				return
-			elseif #CachedBloodObjs < 25 and matchesKeywords(node.Name, Config.BloodKeywords) then
-				if not seen[node] then
-					seen[node] = true
-					table.insert(CachedBloodObjs, node)
-				end
-				return
-			end
+		if node:IsA("Model") or node:IsA("BasePart") or node:IsA("ProximityPrompt") or node:IsA("ClickDetector") then
+			registerCandidate(node)
 		end
 
-		if depth < 3 then
-			for _, child in ipairs(node:GetChildren()) do
-				if child:IsA("Folder") or child:IsA("Model")
-					or matchesKeywords(child.Name, Config.GenKeywords)
-					or matchesKeywords(child.Name, Config.MapObjKeywords)
-					or matchesKeywords(child.Name, Config.BloodKeywords)
-				then
-					visitNode(child, depth + 1)
-				end
+		for _, child in ipairs(node:GetChildren()) do
+			if visited >= Config.MaxScanNodes then
+				break
+			end
+			if child:IsA("Folder") or child:IsA("Model") or child:IsA("BasePart") or child:IsA("ProximityPrompt") or child:IsA("ClickDetector") then
+				visitNode(child)
 			end
 		end
 	end
 
 	for _, topObj in ipairs(Workspace:GetChildren()) do
-		visitNode(topObj, 1)
+		if visited >= Config.MaxScanNodes then
+			break
+		end
+		if topObj ~= LocalPlayer.Character and topObj ~= Workspace.CurrentCamera then
+			visitNode(topObj)
+		end
 	end
 
-	setCfgStatus(string.format("Scan: %d gens, %d exits/vaults", #CachedGens, #CachedMapObjs))
+	local palletCount = 0
+	for _, item in ipairs(CachedMapObjs) do
+		if item.Label == "PALLET" then
+			palletCount += 1
+		end
+	end
+	setCfgStatus(string.format("Scan: %d gens, %d pallets, %d map", #CachedGens, palletCount, #CachedMapObjs))
 end
 
 local function updateWorldESP(forceRescan)
@@ -1113,7 +1340,7 @@ local function updateWorldESP(forceRescan)
 	scanWorldSafe(forceRescan)
 
 	if State.GeneratorsESP then
-		local col = ColorPresets[Config.GenColorIdx]
+		local col = Config.GenColor
 		for idx, g in ipairs(CachedGens) do
 			setEntityVisual(GenVisuals, idx, g, "GEN #" .. tostring(idx), col, idx <= Config.MaxGenHighlights, false)
 		end
@@ -1122,7 +1349,7 @@ local function updateWorldESP(forceRescan)
 	end
 
 	if State.MapObjectsESP then
-		local col = ColorPresets[Config.MapObjColorIdx]
+		local col = Config.MapObjColor
 		for idx, item in ipairs(CachedMapObjs) do
 			setEntityVisual(MapObjVisuals, idx, item.Inst, item.Label, col, idx <= Config.MaxMapHighlights, false)
 		end
@@ -1131,7 +1358,7 @@ local function updateWorldESP(forceRescan)
 	end
 
 	if State.BloodScratchESP then
-		local col = ColorPresets[Config.BloodColorIdx]
+		local col = Config.BloodColor
 		for idx, b in ipairs(CachedBloodObjs) do
 			setEntityVisual(BloodVisuals, idx, b, "TRACK", col, false, false)
 		end
@@ -1140,12 +1367,12 @@ local function updateWorldESP(forceRescan)
 	end
 end
 
-local function refreshAllVisuals()
-	updateSurvivorESP(false)
-	updateKillerESP(false)
+local function refreshAllVisuals(forceRebuild)
+	updateSurvivorESP(forceRebuild)
+	updateKillerESP(forceRebuild)
 	updateWorldESP(false)
 	updateOverlayBoxes()
-	updateScriptUserHats()
+	updateScriptUserHats(forceRebuild)
 
 	if BindsWidget then
 		BindsWidget.Visible = State.ShowBinds
@@ -1169,7 +1396,7 @@ local function refreshAllVisuals()
 	end
 end
 
--- Auto SkillCheck
+-- Улучшенная логика мини-игры (SkillCheck)
 local function normAngle(deg)
 	local a = deg % 360
 	if a < 0 then
@@ -1191,7 +1418,7 @@ local function isRingContainer(inst)
 		return false
 	end
 	local sz = inst.AbsoluteSize
-	return sz.X >= 68 and sz.Y >= 68 and math.abs(sz.X - sz.Y) <= 40
+	return sz.X >= 52 and sz.Y >= 52 and math.abs(sz.X - sz.Y) <= 56
 end
 
 local function collectSkillRoots()
@@ -1220,7 +1447,7 @@ local function getElementAngleDeg(obj, fallbackCenter)
 	if fallbackCenter then
 		local c = obj.AbsolutePosition + (obj.AbsoluteSize * 0.5)
 		local d = c - fallbackCenter
-		if d.Magnitude > 4 then
+		if d.Magnitude > 3 then
 			return normAngle(math.deg(math.atan2(d.Y, d.X)))
 		end
 	end
@@ -1237,19 +1464,20 @@ local function isSkillCandidatePointer(inst)
 		or string.find(low, "pointer", 1, true)
 		or string.find(low, "indicator", 1, true)
 		or string.find(low, "line", 1, true)
-		or string.find(low, "bar", 1, true)
+		or string.find(low, "tick", 1, true)
+		or string.find(low, "cursor", 1, true)
 		or string.find(low, "red", 1, true)
 	then
 		return true
 	end
 	if inst:IsA("ImageLabel") or inst:IsA("ImageButton") then
 		local c = inst.ImageColor3
-		if c.R > 0.45 and c.G < 0.55 and c.B < 0.55 then
+		if c.R > 0.42 and c.G < 0.58 and c.B < 0.58 then
 			return true
 		end
 	elseif inst:IsA("Frame") then
 		local c = inst.BackgroundColor3
-		if c.R > 0.45 and c.G < 0.55 and c.B < 0.55 then
+		if c.R > 0.42 and c.G < 0.58 and c.B < 0.58 then
 			return true
 		end
 	end
@@ -1258,7 +1486,7 @@ end
 
 local function findSkillArcAngle(ringObj, ptrObj, centerPos)
 	local bestAngle = nil
-	local bestScore = 0
+	local bestScore = -math.huge
 
 	if ringObj and centerPos then
 		for _, ch in ipairs(ringObj:GetDescendants()) do
@@ -1268,29 +1496,37 @@ local function findSkillArcAngle(ringObj, ptrObj, centerPos)
 				local dist = delta.Magnitude
 				local score = 0
 
-				if delta.X < -10 and dist >= 18 and dist <= 120 then
-					score += 4
+				if dist >= 14 and dist <= 160 then
+					score += 3
 				end
 
 				local low = string.lower(ch.Name)
 				if string.find(low, "zone", 1, true)
+					or string.find(low, "arc", 1, true)
 					or string.find(low, "bar", 1, true)
 					or string.find(low, "white", 1, true)
 					or string.find(low, "black", 1, true)
+					or string.find(low, "gold", 1, true)
+					or string.find(low, "yellow", 1, true)
 					or string.find(low, "hit", 1, true)
 					or string.find(low, "target", 1, true)
 					or string.find(low, "skill", 1, true)
+					or string.find(low, "check", 1, true)
 				then
-					score += 3
+					score += 5
 				end
 
 				if ch:IsA("ImageLabel") or ch:IsA("ImageButton") then
 					if ch.ImageTransparency < 0.85 then
-						score += 1
+						score += 2
+						local ic = ch.ImageColor3
+						if (ic.R > 0.85 and ic.G > 0.85 and ic.B > 0.85) or (ic.R > 0.85 and ic.G > 0.70) then
+							score += 2
+						end
 					end
 				elseif ch:IsA("Frame") then
 					if ch.BackgroundTransparency < 0.85 then
-						score += 1
+						score += 2
 					end
 				end
 
@@ -1339,13 +1575,13 @@ local function tickAutoSkillCheck()
 				continue
 			end
 			checked += 1
-			if checked > 1200 then
+			if checked > 2200 then
 				break
 			end
-			if desc:IsA("GuiObject") and desc.Visible and desc.AbsoluteSize.Magnitude > 2 then
+			if desc:IsA("GuiObject") and desc.Visible and desc.AbsoluteSize.Magnitude > 1.5 then
 				local center = desc.AbsolutePosition + (desc.AbsoluteSize * 0.5)
 				local distFromCenter = (center - screenCenter).Magnitude
-				if distFromCenter <= 360 then
+				if distFromCenter <= 450 then
 					if not ringElem and isRingContainer(desc) then
 						ringElem = desc
 					end
@@ -1374,16 +1610,16 @@ local function tickAutoSkillCheck()
 	end
 
 	local targetAngle = findSkillArcAngle(ringElem, ptrElem, ringCenter)
-	local hitWindow = math.clamp(Config.SkillHitWindow or 16, 8, 45)
+	local hitWindow = math.clamp(Config.SkillHitWindow or 24, 8, 55)
 
 	local checkAngle = curAngle
 	if prevNeedleAngle ~= nil and prevNeedleTime ~= nil then
 		local dt = now - prevNeedleTime
-		if dt > 0.005 and dt < 0.25 then
+		if dt > 0.004 and dt < 0.30 then
 			local deltaSigned = ((curAngle - prevNeedleAngle + 180) % 360) - 180
-			if math.abs(deltaSigned) < 90 then
+			if math.abs(deltaSigned) < 110 then
 				local angVel = deltaSigned / dt
-				checkAngle = normAngle(curAngle + (angVel * 0.02))
+				checkAngle = normAngle(curAngle + (angVel * 0.035))
 			end
 		end
 	end
@@ -1462,7 +1698,7 @@ local function tickSmartRepair()
 	end
 end
 
--- Anti Hit (Smart Dash + Strafe + Swing TP при замахе киллера)
+-- Anti Hit (Smart Dash + Strafe + Swing TP с задержкой)
 local function isKillerSwinging(killerChar, killerRoot, myPos)
 	if not killerChar or not killerRoot then
 		return false
@@ -1496,8 +1732,8 @@ local function isKillerSwinging(killerChar, killerRoot, myPos)
 					return true
 				end
 				if (tr.Priority == Enum.AnimationPriority.Action or tr.Priority == Enum.AnimationPriority.Action2 or tr.Priority == Enum.AnimationPriority.Action3 or tr.Priority == Enum.AnimationPriority.Action4)
-					and tr.TimePosition < 0.45
-					and tr.Speed > 0.7
+					and tr.TimePosition < 0.48
+					and tr.Speed > 0.65
 				then
 					return true
 				end
@@ -1507,14 +1743,14 @@ local function isKillerSwinging(killerChar, killerRoot, myPos)
 
 	local toMe = myPos - killerRoot.Position
 	local dist = toMe.Magnitude
-	if dist <= 11.5 then
+	if dist <= 12.0 then
 		local flatToMe = Vector3.new(toMe.X, 0, toMe.Z)
 		local lookFlat = Vector3.new(killerRoot.CFrame.LookVector.X, 0, killerRoot.CFrame.LookVector.Z)
 		local velFlat = Vector3.new(killerRoot.AssemblyLinearVelocity.X, 0, killerRoot.AssemblyLinearVelocity.Z)
 		if flatToMe.Magnitude > 0.05 and lookFlat.Magnitude > 0.05 then
-			local facing = flatToMe.Unit:Dot(lookFlat.Unit) > 0.55
-			local lunging = velFlat.Magnitude >= 18 and flatToMe.Unit:Dot(velFlat.Unit) > 0.55
-			if facing and (lunging or dist <= 7.8) then
+			local facing = flatToMe.Unit:Dot(lookFlat.Unit) > 0.50
+			local lunging = velFlat.Magnitude >= 16 and flatToMe.Unit:Dot(velFlat.Unit) > 0.50
+			if facing and (lunging or dist <= 8.2) then
 				return true
 			end
 		end
@@ -1567,7 +1803,7 @@ end
 
 local function measureClearPath(originPos, dir, maxDist, char)
 	RayParams.FilterDescendantsInstances = { char }
-	local probeStart = originPos + Vector3.new(0, 0.5, 0)
+	local probeStart = originPos + Vector3.new(0, 0.75, 0)
 	local hit = Workspace:Raycast(probeStart, dir * maxDist, RayParams)
 	if not hit then
 		return maxDist, false
@@ -1578,7 +1814,70 @@ local function measureClearPath(originPos, dir, maxDist, char)
 	if hitPart and hitPart:IsA("BasePart") and hitPart.Size.Y <= 3.2 then
 		lowStep = true
 	end
-	return math.max(0, distToHit - 0.85), lowStep
+	return math.max(0, distToHit - 1.1), lowStep
+end
+
+local function findSafeSwingTpTarget(char, hum, root, kRoot, candidates, targetStep)
+	RayParams.FilterDescendantsInstances = { char }
+	local hipOffset = (hum and hum.HipHeight > 0 and hum.HipHeight or 2.0) + (root.Size.Y * 0.5)
+	local bestCFrame = nil
+	local bestDist = 0
+	local bestSafety = -math.huge
+
+	for _, dir in ipairs(candidates) do
+		local clearDist = measureClearPath(root.Position, dir, targetStep + 1.0, char)
+		local testDist = math.clamp(clearDist, 2.5, targetStep)
+		if testDist >= 2.5 then
+			local rawDest = root.Position + (dir * testDist)
+			local chestOrigin = root.Position + Vector3.new(0, 1.8, 0)
+			local chestHit = Workspace:Raycast(chestOrigin, rawDest + Vector3.new(0, 1.8, 0) - chestOrigin, RayParams)
+			if not chestHit then
+				local floorHit = Workspace:Raycast(rawDest + Vector3.new(0, 4.0, 0), Vector3.new(0, -11.5, 0), RayParams)
+				if floorHit and floorHit.Normal.Y >= 0.65 then
+					local landedPos = Vector3.new(rawDest.X, floorHit.Position.Y + hipOffset + 0.06, rawDest.Z)
+					local distFromKiller = (landedPos - kRoot.Position).Magnitude
+					local safetyScore = distFromKiller + (testDist * 0.6)
+					if safetyScore > bestSafety then
+						bestSafety = safetyScore
+						bestDist = testDist
+						local facePos = Vector3.new(kRoot.Position.X, landedPos.Y, kRoot.Position.Z)
+						bestCFrame = CFrame.lookAt(landedPos, facePos)
+					end
+				end
+			end
+		end
+	end
+
+	return bestCFrame, bestDist
+end
+
+local function executeSwingTpNow(token, candidates, targetStep)
+	if not ScriptAlive or not State.AntiHit or token ~= pendingSwingTpToken then
+		return
+	end
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not char or not hum or hum.Health <= 0 or not root then
+		return
+	end
+	local kRoot = findThreatKiller(root.Position)
+	if not kRoot then
+		return
+	end
+
+	local tpCf, actualDist = findSafeSwingTpTarget(char, hum, root, kRoot, candidates, targetStep)
+	if tpCf then
+		lastDodge = os.clock()
+		releaseRepairKey()
+		pcall(function()
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			root.CFrame = tpCf
+			hum:ChangeState(Enum.HumanoidStateType.Running)
+		end)
+		setCfgStatus(string.format("Swing TP! [%.1fm]", actualDist))
+	end
 end
 
 local function tickAntiHit()
@@ -1632,13 +1931,26 @@ local function tickAntiHit()
 	if mode == "Swing TP" then
 		targetStep = Config.SwingTpDist
 		candidates = {
-			(primarySide * 0.85 + awayDir * 0.52).Unit,
-			(secondarySide * 0.85 + awayDir * 0.52).Unit,
+			(primarySide * 0.88 + awayDir * 0.47).Unit,
+			(secondarySide * 0.88 + awayDir * 0.47).Unit,
+			awayDir,
 			primarySide,
 			secondarySide,
-			awayDir,
-			(-awayDir * 0.65 + primarySide * 0.76).Unit,
+			(-awayDir * 0.72 + primarySide * 0.69).Unit,
 		}
+		local delaySec = math.clamp(tonumber(Config.SwingTpDelay) or 0, 0, 0.5)
+		if delaySec > 0.005 then
+			lastDodge = now + delaySec
+			pendingSwingTpToken += 1
+			local token = pendingSwingTpToken
+			task.delay(delaySec, function()
+				executeSwingTpNow(token, candidates, targetStep)
+			end)
+		else
+			lastDodge = now
+			executeSwingTpNow(pendingSwingTpToken, candidates, targetStep)
+		end
+		return
 	elseif mode == "Strafe" then
 		targetStep = Config.DodgeStep
 		candidates = {
@@ -1688,21 +2000,6 @@ local function tickAntiHit()
 	local distToKiller = (root.Position - kRoot.Position).Magnitude
 	local stepDist = math.clamp(chosenClear, 2.2, targetStep)
 
-	if mode == "Swing TP" then
-		pcall(function()
-			local destPos = root.Position + (chosenDir * stepDist)
-			RayParams.FilterDescendantsInstances = { char }
-			local floorHit = Workspace:Raycast(destPos + Vector3.new(0, 3, 0), Vector3.new(0, -10, 0), RayParams)
-			if floorHit then
-				local rotOnly = root.CFrame - root.CFrame.Position
-				root.AssemblyLinearVelocity = Vector3.zero
-				root.CFrame = CFrame.new(destPos) * rotOnly
-				setCfgStatus(string.format("Swing TP! [%.1fm]", stepDist))
-			end
-		end)
-		return
-	end
-
 	pcall(function()
 		hum:MoveTo(root.Position + (chosenDir * stepDist))
 		if needJump or distToKiller <= (Config.AntiHitRadius * 0.55) then
@@ -1720,7 +2017,7 @@ local function tickAntiHit()
 	end)
 end
 
--- Умный Killer Auto Hit (RemoteEvent / Tool / Input + точный расчёт дистанции)
+-- Killer Auto Hit
 local function isLikelyHitRemote(inst)
 	if not inst or not inst:IsA("RemoteEvent") then
 		return false
@@ -2146,6 +2443,7 @@ local function unloadScript()
 		return
 	end
 	ScriptAlive = false
+	pendingSwingTpToken += 1
 	releaseRepairKey()
 	setFPSBoost(false)
 	clearAllScriptHats()
@@ -2238,14 +2536,48 @@ local function checkGitHubUpdate()
 	return true, "Updated"
 end
 
+-- Конфиги: поддержка файлов экзекутора + память
 local function sanitizeCfgName(raw)
 	local clean = string.gsub(tostring(raw or "default"), "[^%w_%-]", "")
 	return clean == "" and "default" or clean
 end
 
+local function canUseFileSystem()
+	return typeof(writefile) == "function" and typeof(readfile) == "function"
+end
+
+local function ensureCfgFolder()
+	if typeof(makefolder) == "function" and typeof(isfolder) == "function" then
+		pcall(function()
+			if not isfolder(ConfigDir) then
+				makefolder(ConfigDir)
+			end
+		end)
+	end
+end
+
+local function getCfgFilePath(cleanName)
+	if typeof(makefolder) == "function" then
+		return ConfigDir .. "/" .. cleanName .. ".cfg"
+	end
+	return "RafSimmonsTeam_" .. cleanName .. ".cfg"
+end
+
+local function colToStr(c)
+	return string.format("%.3f,%.3f,%.3f", c.R, c.G, c.B)
+end
+
+local function strToCol(s, fallback)
+	local r, g, b = string.match(tostring(s or ""), "^([%d%.]+),([%d%.]+),([%d%.]+)$")
+	if r and g and b then
+		return Color3.new(math.clamp(tonumber(r) or 0, 0, 1), math.clamp(tonumber(g) or 0, 0, 1), math.clamp(tonumber(b) or 0, 0, 1))
+	end
+	return fallback
+end
+
 local function serializeState()
 	return string.format(
-		"SurvivorsESP=%s;KillerESP=%s;GeneratorsESP=%s;MapObjectsESP=%s;BloodScratchESP=%s;RepairHighlight=%s;BoxESP=%s;ScriptUsersHat=%s;ShowSelfHat=%s;AutoSkillCheck=%s;SmartRepair=%s;AntiHit=%s;AutoHit=%s;AutoPickupHook=%s;FPSBoost=%s;ChamsModeIdx=%d;SkillKeyIdx=%d;AntiHitModeIdx=%d;AutoHitModeIdx=%d",
+		"SurvivorsESP=%s;KillerESP=%s;GeneratorsESP=%s;MapObjectsESP=%s;BloodScratchESP=%s;RepairHighlight=%s;BoxESP=%s;ScriptUsersHat=%s;ShowSelfHat=%s;AutoSkillCheck=%s;SmartRepair=%s;AntiHit=%s;AutoHit=%s;AutoPickupHook=%s;FPSBoost=%s;ChamsModeIdx=%d;HatStyleIdx=%d;SkillKeyIdx=%d;AntiHitModeIdx=%d;AutoHitModeIdx=%d;SwingTpDelay=%.2f;SurvColor=%s;KillColor=%s;GenColor=%s;MapObjColor=%s;BloodColor=%s;RepairColor=%s;HatColor=%s",
 		tostring(State.SurvivorsESP),
 		tostring(State.KillerESP),
 		tostring(State.GeneratorsESP),
@@ -2262,11 +2594,30 @@ local function serializeState()
 		tostring(State.AutoPickupHook),
 		tostring(State.FPSBoost),
 		tonumber(Config.ChamsModeIdx) or 1,
+		tonumber(Config.HatStyleIdx) or 1,
 		tonumber(Config.SkillKeyIdx) or 1,
 		tonumber(Config.AntiHitModeIdx) or 3,
-		tonumber(Config.AutoHitModeIdx) or 1
+		tonumber(Config.AutoHitModeIdx) or 1,
+		tonumber(Config.SwingTpDelay) or 0.06,
+		colToStr(Config.SurvColor),
+		colToStr(Config.KillColor),
+		colToStr(Config.GenColor),
+		colToStr(Config.MapObjColor),
+		colToStr(Config.BloodColor),
+		colToStr(Config.RepairColor),
+		colToStr(Config.HatColor)
 	)
 end
+
+local colorKeysSet = {
+	SurvColor = true,
+	KillColor = true,
+	GenColor = true,
+	MapObjColor = true,
+	BloodColor = true,
+	RepairColor = true,
+	HatColor = true,
+}
 
 local function applySerializedState(dataStr)
 	if typeof(dataStr) ~= "string" then
@@ -2274,10 +2625,14 @@ local function applySerializedState(dataStr)
 	end
 
 	for part in string.gmatch(dataStr, "[^;]+") do
-		local k, v = string.match(part, "^([%w_]+)=([%w]+)$")
+		local k, v = string.match(part, "^([%w_]+)=([%w%.,%-]+)$")
 		if k then
 			if State[k] ~= nil and (v == "true" or v == "false") then
 				State[k] = (v == "true")
+			elseif colorKeysSet[k] then
+				Config[k] = strToCol(v, Config[k])
+			elseif k == "SwingTpDelay" and tonumber(v) then
+				Config.SwingTpDelay = math.clamp(tonumber(v), 0, 0.5)
 			elseif Config[k] ~= nil and tonumber(v) then
 				Config[k] = math.floor(tonumber(v))
 			end
@@ -2285,12 +2640,72 @@ local function applySerializedState(dataStr)
 	end
 
 	setFPSBoost(State.FPSBoost)
-	refreshAllVisuals()
+	refreshAllVisuals(true)
 
 	if SyncAllUI then
 		SyncAllUI()
 	end
 	return true
+end
+
+local function saveConfigByName(rawName)
+	local n = sanitizeCfgName(rawName)
+	local payload = serializeState()
+	MemoryConfigs[n] = payload
+
+	if canUseFileSystem() then
+		ensureCfgFolder()
+		local ok = pcall(function()
+			writefile(getCfgFilePath(n), payload)
+		end)
+		if ok then
+			setCfgStatus("Saved file [" .. n .. "]")
+			return
+		end
+	end
+	setCfgStatus("Saved mem [" .. n .. "]")
+end
+
+local function loadConfigByName(rawName)
+	local n = sanitizeCfgName(rawName)
+
+	if canUseFileSystem() then
+		local path = getCfgFilePath(n)
+		local ok, content = pcall(function()
+			if typeof(isfile) == "function" and not isfile(path) then
+				return nil
+			end
+			return readfile(path)
+		end)
+		if ok and typeof(content) == "string" and string.find(content, "=", 1, true) then
+			MemoryConfigs[n] = content
+			if applySerializedState(content) then
+				setCfgStatus("Loaded file [" .. n .. "]")
+				return
+			end
+		end
+	end
+
+	if MemoryConfigs[n] and applySerializedState(MemoryConfigs[n]) then
+		setCfgStatus("Loaded [" .. n .. "]")
+	else
+		setCfgStatus("Not found [" .. n .. "]")
+	end
+end
+
+local function deleteConfigByName(rawName)
+	local n = sanitizeCfgName(rawName)
+	MemoryConfigs[n] = nil
+
+	if canUseFileSystem() and typeof(delfile) == "function" then
+		pcall(function()
+			local path = getCfgFilePath(n)
+			if typeof(isfile) ~= "function" or isfile(path) then
+				delfile(path)
+			end
+		end)
+	end
+	setCfgStatus("Deleted [" .. n .. "]")
 end
 
 local function makeDraggable(dragHandle, targetFrame)
@@ -2406,8 +2821,8 @@ local function createMenu()
 	wmText.Parent = wm
 
 	local main = Instance.new("Frame")
-	main.Size = UDim2.fromOffset(600, 412)
-	main.Position = UDim2.fromOffset(55, 130)
+	main.Size = UDim2.fromOffset(620, 430)
+	main.Position = UDim2.fromOffset(55, 120)
 	main.BackgroundColor3 = Color3.fromRGB(15, 17, 22)
 	main.BorderSizePixel = 0
 	main.Visible = true
@@ -2606,7 +3021,7 @@ local function createMenu()
 	end
 
 	addCategoryLabel("Visuals", 54)
-	addTabButton("Visuals", "👁", "ESP & Chams", 76)
+	addTabButton("Visuals", "👁", "ESP & Colors", 76)
 	addCategoryLabel("Roles", 120)
 	addTabButton("Survivor", "🛡", "Survivor", 142)
 	addTabButton("Killer", "🔪", "Killer", 176)
@@ -2614,6 +3029,7 @@ local function createMenu()
 	addTabButton("Configs", "☁", "Configs & Binds", 242)
 
 	local syncHandlers = {}
+	local selectPickerTarget = nil
 
 	local function createCard(parent, titleText, xScale, xOffset, wScale, wOffset)
 		local card = Instance.new("Frame")
@@ -2626,8 +3042,8 @@ local function createMenu()
 		addStroke(card, Color3.fromRGB(32, 36, 46), 1, 0.1)
 
 		local head = Instance.new("TextLabel")
-		head.Size = UDim2.new(1, -24, 0, 24)
-		head.Position = UDim2.fromOffset(14, 10)
+		head.Size = UDim2.new(1, -24, 0, 22)
+		head.Position = UDim2.fromOffset(14, 8)
 		head.BackgroundTransparency = 1
 		head.Text = titleText
 		head.TextColor3 = Color3.fromRGB(130, 138, 156)
@@ -2639,9 +3055,9 @@ local function createMenu()
 		return card
 	end
 
-	local function addMidnightCheckbox(card, labelText, y, stateKey, colorIdxKey, onChanged)
+	local function addMidnightCheckbox(card, labelText, y, stateKey, colorConfigKey, pickerIdx, onChanged)
 		local row = Instance.new("TextButton")
-		row.Size = UDim2.new(1, -24, 0, 24)
+		row.Size = UDim2.new(1, -24, 0, 23)
 		row.Position = UDim2.fromOffset(12, y)
 		row.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
 		row.BackgroundTransparency = 1
@@ -2680,21 +3096,22 @@ local function createMenu()
 		lbl.Parent = row
 
 		local swatch = nil
-		if colorIdxKey then
+		if colorConfigKey then
 			swatch = Instance.new("TextButton")
-			swatch.Size = UDim2.fromOffset(14, 14)
-			swatch.Position = UDim2.new(1, -18, 0.5, -7)
-			swatch.BackgroundColor3 = ColorPresets[Config[colorIdxKey]]
+			swatch.Size = UDim2.fromOffset(16, 15)
+			swatch.Position = UDim2.new(1, -20, 0.5, -7.5)
+			swatch.BackgroundColor3 = Config[colorConfigKey]
 			swatch.BorderSizePixel = 0
 			swatch.Text = ""
 			swatch.Parent = row
 			addCorner(swatch, 3)
+			addStroke(swatch, Color3.fromRGB(230, 238, 255), 1, 0.55)
 
 			swatch.MouseButton1Click:Connect(function()
 				setCursorOnRow(row, y, card)
-				Config[colorIdxKey] = (Config[colorIdxKey] % #ColorPresets) + 1
-				swatch.BackgroundColor3 = ColorPresets[Config[colorIdxKey]]
-				refreshAllVisuals()
+				if pickerIdx and selectPickerTarget then
+					selectPickerTarget(pickerIdx)
+				end
 			end)
 		end
 
@@ -2702,8 +3119,8 @@ local function createMenu()
 			local v = State[stateKey]
 			box.BackgroundColor3 = v and Color3.fromRGB(45, 135, 255) or Color3.fromRGB(30, 34, 44)
 			check.Visible = v
-			if swatch and colorIdxKey then
-				swatch.BackgroundColor3 = ColorPresets[Config[colorIdxKey]]
+			if swatch and colorConfigKey then
+				swatch.BackgroundColor3 = Config[colorConfigKey]
 			end
 		end
 
@@ -2718,7 +3135,7 @@ local function createMenu()
 			if onChanged then
 				onChanged(State[stateKey])
 			end
-			refreshAllVisuals()
+			refreshAllVisuals(false)
 		end)
 
 		table.insert(syncHandlers, sync)
@@ -2781,9 +3198,9 @@ local function createMenu()
 		syncBind()
 	end
 
-	local function addChamsModeSelector(card, y)
+	local function addOptionCycleRow(card, labelText, y, getValueText, onCycle, forceRebuildVisuals)
 		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, -24, 0, 26)
+		row.Size = UDim2.new(1, -24, 0, 24)
 		row.Position = UDim2.fromOffset(12, y)
 		row.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
 		row.BackgroundTransparency = 1
@@ -2794,7 +3211,7 @@ local function createMenu()
 		lbl.Size = UDim2.new(0.45, -6, 1, 0)
 		lbl.Position = UDim2.fromOffset(6, 0)
 		lbl.BackgroundTransparency = 1
-		lbl.Text = "Chams style"
+		lbl.Text = labelText
 		lbl.TextColor3 = Color3.fromRGB(205, 212, 226)
 		lbl.Font = Enum.Font.Gotham
 		lbl.TextSize = 11
@@ -2813,8 +3230,8 @@ local function createMenu()
 		addCorner(modeBtn, 5)
 		addStroke(modeBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
 
-		local function syncMode()
-			modeBtn.Text = ChamsModes[Config.ChamsModeIdx] or "Solid"
+		local function syncRow()
+			modeBtn.Text = tostring(getValueText())
 		end
 
 		modeBtn.MouseEnter:Connect(function()
@@ -2823,172 +3240,18 @@ local function createMenu()
 
 		modeBtn.MouseButton1Click:Connect(function()
 			setCursorOnRow(row, y, card)
-			Config.ChamsModeIdx = (Config.ChamsModeIdx % #ChamsModes) + 1
-			syncMode()
-			updateSurvivorESP(true)
-			updateKillerESP(true)
+			onCycle()
+			syncRow()
+			refreshAllVisuals(forceRebuildVisuals == true)
 		end)
 
-		table.insert(syncHandlers, syncMode)
-		syncMode()
-	end
-
-	local function addAntiHitModeSelector(card, y)
-		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, -24, 0, 26)
-		row.Position = UDim2.fromOffset(12, y)
-		row.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
-		row.BackgroundTransparency = 1
-		row.Parent = card
-		addCorner(row, 4)
-
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(0.45, -6, 1, 0)
-		lbl.Position = UDim2.fromOffset(6, 0)
-		lbl.BackgroundTransparency = 1
-		lbl.Text = "Dodge mode"
-		lbl.TextColor3 = Color3.fromRGB(205, 212, 226)
-		lbl.Font = Enum.Font.Gotham
-		lbl.TextSize = 11
-		lbl.TextXAlignment = Enum.TextXAlignment.Left
-		lbl.Parent = row
-
-		local modeBtn = Instance.new("TextButton")
-		modeBtn.Size = UDim2.new(0.55, -4, 1, -2)
-		modeBtn.Position = UDim2.new(0.45, 2, 0, 1)
-		modeBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
-		modeBtn.BorderSizePixel = 0
-		modeBtn.TextColor3 = Color3.fromRGB(225, 235, 255)
-		modeBtn.Font = Enum.Font.GothamMedium
-		modeBtn.TextSize = 11
-		modeBtn.Parent = row
-		addCorner(modeBtn, 5)
-		addStroke(modeBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
-
-		local function syncAntiHitMode()
-			modeBtn.Text = AntiHitModes[Config.AntiHitModeIdx] or "Swing TP"
-		end
-
-		modeBtn.MouseEnter:Connect(function()
-			setCursorOnRow(row, y, card)
-		end)
-
-		modeBtn.MouseButton1Click:Connect(function()
-			setCursorOnRow(row, y, card)
-			Config.AntiHitModeIdx = (Config.AntiHitModeIdx % #AntiHitModes) + 1
-			syncAntiHitMode()
-			refreshAllVisuals()
-		end)
-
-		table.insert(syncHandlers, syncAntiHitMode)
-		syncAntiHitMode()
-	end
-
-	local function addAutoHitModeSelector(card, y)
-		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, -24, 0, 26)
-		row.Position = UDim2.fromOffset(12, y)
-		row.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
-		row.BackgroundTransparency = 1
-		row.Parent = card
-		addCorner(row, 4)
-
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(0.45, -6, 1, 0)
-		lbl.Position = UDim2.fromOffset(6, 0)
-		lbl.BackgroundTransparency = 1
-		lbl.Text = "Hit method"
-		lbl.TextColor3 = Color3.fromRGB(205, 212, 226)
-		lbl.Font = Enum.Font.Gotham
-		lbl.TextSize = 11
-		lbl.TextXAlignment = Enum.TextXAlignment.Left
-		lbl.Parent = row
-
-		local modeBtn = Instance.new("TextButton")
-		modeBtn.Size = UDim2.new(0.55, -4, 1, -2)
-		modeBtn.Position = UDim2.new(0.45, 2, 0, 1)
-		modeBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
-		modeBtn.BorderSizePixel = 0
-		modeBtn.TextColor3 = Color3.fromRGB(225, 235, 255)
-		modeBtn.Font = Enum.Font.GothamMedium
-		modeBtn.TextSize = 11
-		modeBtn.Parent = row
-		addCorner(modeBtn, 5)
-		addStroke(modeBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
-
-		local function syncAutoHitMode()
-			modeBtn.Text = AutoHitModes[Config.AutoHitModeIdx] or "Auto"
-		end
-
-		modeBtn.MouseEnter:Connect(function()
-			setCursorOnRow(row, y, card)
-		end)
-
-		modeBtn.MouseButton1Click:Connect(function()
-			setCursorOnRow(row, y, card)
-			Config.AutoHitModeIdx = (Config.AutoHitModeIdx % #AutoHitModes) + 1
-			syncAutoHitMode()
-			refreshAllVisuals()
-		end)
-
-		table.insert(syncHandlers, syncAutoHitMode)
-		syncAutoHitMode()
-	end
-
-	local function addSkillKeySelector(card, y)
-		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, -24, 0, 26)
-		row.Position = UDim2.fromOffset(12, y)
-		row.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
-		row.BackgroundTransparency = 1
-		row.Parent = card
-		addCorner(row, 4)
-
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(0.45, -6, 1, 0)
-		lbl.Position = UDim2.fromOffset(6, 0)
-		lbl.BackgroundTransparency = 1
-		lbl.Text = "Skill key"
-		lbl.TextColor3 = Color3.fromRGB(205, 212, 226)
-		lbl.Font = Enum.Font.Gotham
-		lbl.TextSize = 11
-		lbl.TextXAlignment = Enum.TextXAlignment.Left
-		lbl.Parent = row
-
-		local keyBtn = Instance.new("TextButton")
-		keyBtn.Size = UDim2.new(0.55, -4, 1, -2)
-		keyBtn.Position = UDim2.new(0.45, 2, 0, 1)
-		keyBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
-		keyBtn.BorderSizePixel = 0
-		keyBtn.TextColor3 = Color3.fromRGB(225, 235, 255)
-		keyBtn.Font = Enum.Font.GothamMedium
-		keyBtn.TextSize = 11
-		keyBtn.Parent = row
-		addCorner(keyBtn, 5)
-		addStroke(keyBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
-
-		local function syncKey()
-			local k = SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space
-			keyBtn.Text = k.Name
-		end
-
-		keyBtn.MouseEnter:Connect(function()
-			setCursorOnRow(row, y, card)
-		end)
-
-		keyBtn.MouseButton1Click:Connect(function()
-			setCursorOnRow(row, y, card)
-			Config.SkillKeyIdx = (Config.SkillKeyIdx % #SkillActionKeys) + 1
-			syncKey()
-		end)
-
-		table.insert(syncHandlers, syncKey)
-		syncKey()
+		table.insert(syncHandlers, syncRow)
+		syncRow()
 	end
 
 	local function addMidnightSlider(card, labelText, y, minVal, maxVal, configKey, decimals, onSlide)
 		local holder = Instance.new("Frame")
-		holder.Size = UDim2.new(1, -24, 0, 36)
+		holder.Size = UDim2.new(1, -24, 0, 34)
 		holder.Position = UDim2.fromOffset(12, y)
 		holder.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
 		holder.BackgroundTransparency = 1
@@ -2996,7 +3259,7 @@ local function createMenu()
 		addCorner(holder, 4)
 
 		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(0.65, -4, 0, 16)
+		lbl.Size = UDim2.new(0.65, -4, 0, 15)
 		lbl.Position = UDim2.fromOffset(4, 0)
 		lbl.BackgroundTransparency = 1
 		lbl.Text = labelText
@@ -3007,7 +3270,7 @@ local function createMenu()
 		lbl.Parent = holder
 
 		local valLbl = Instance.new("TextLabel")
-		valLbl.Size = UDim2.new(0.35, -4, 0, 16)
+		valLbl.Size = UDim2.new(0.35, -4, 0, 15)
 		valLbl.Position = UDim2.new(0.65, 0, 0, 0)
 		valLbl.BackgroundTransparency = 1
 		valLbl.TextColor3 = Color3.fromRGB(220, 226, 240)
@@ -3018,7 +3281,7 @@ local function createMenu()
 
 		local track = Instance.new("TextButton")
 		track.Size = UDim2.new(1, -8, 0, 4)
-		track.Position = UDim2.fromOffset(4, 23)
+		track.Position = UDim2.fromOffset(4, 22)
 		track.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
 		track.BorderSizePixel = 0
 		track.Text = ""
@@ -3091,23 +3354,32 @@ local function createMenu()
 		updateSliderVisual()
 	end
 
-	-- Вкладка 1: Visuals
-	local visLeft = createCard(visualPage, "World & Players ESP", 0, 0, 0.5, -5)
-	local visRight = createCard(visualPage, "Chams, Hat & Overlay", 0.5, 5, 0.5, -5)
+	-- Вкладка 1: Visuals & Color Picker
+	local visLeft = createCard(visualPage, "ESP & Hats", 0, 0, 0.48, -4)
+	local visRight = createCard(visualPage, "Chams, Hat Style & Color Picker", 0.48, 4, 0.52, -4)
 
-	addMidnightCheckbox(visLeft, "Survivors ESP", 40, "SurvivorsESP", "SurvColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Repairing Color", 68, "RepairHighlight", "RepairColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Killer ESP", 96, "KillerESP", "KillColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Generators ESP", 124, "GeneratorsESP", "GenColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Exit / Hatch / Vault", 152, "MapObjectsESP", "MapObjColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Blood / Scratch ESP", 180, "BloodScratchESP", "BloodColorIdx", nil)
+	addMidnightCheckbox(visLeft, "Survivors ESP", 34, "SurvivorsESP", "SurvColor", 1, nil)
+	addMidnightCheckbox(visLeft, "Repairing Color", 59, "RepairHighlight", "RepairColor", 6, nil)
+	addMidnightCheckbox(visLeft, "Killer ESP", 84, "KillerESP", "KillColor", 2, nil)
+	addMidnightCheckbox(visLeft, "Generators ESP", 109, "GeneratorsESP", "GenColor", 3, nil)
+	addMidnightCheckbox(visLeft, "Exit / Hatch / Pallet", 134, "MapObjectsESP", "MapObjColor", 4, nil)
+	addMidnightCheckbox(visLeft, "Blood / Scratch ESP", 159, "BloodScratchESP", "BloodColor", 5, nil)
+	addMidnightCheckbox(visLeft, "Script Users Hat", 184, "ScriptUsersHat", "HatColor", 7, function()
+		updateScriptUserHats(true)
+	end)
+	addMidnightCheckbox(visLeft, "Show Self Hat", 209, "ShowSelfHat", nil, nil, function()
+		updateScriptUserHats(true)
+	end)
+	addMidnightCheckbox(visLeft, "2D Box ESP", 234, "BoxESP", nil, nil, updateOverlayBoxes)
+	addMidnightCheckbox(visLeft, "Bind list / Watermark", 259, "ShowBinds", nil, nil, nil)
+	addMidnightCheckbox(visLeft, "FPS Boost", 284, "FPSBoost", nil, nil, setFPSBoost)
 
 	local rescanBtn = Instance.new("TextButton")
-	rescanBtn.Size = UDim2.new(1, -24, 0, 28)
-	rescanBtn.Position = UDim2.fromOffset(12, 214)
+	rescanBtn.Size = UDim2.new(1, -24, 0, 26)
+	rescanBtn.Position = UDim2.fromOffset(12, 314)
 	rescanBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
 	rescanBtn.BorderSizePixel = 0
-	rescanBtn.Text = "↻  Rescan Map Objects"
+	rescanBtn.Text = "↻  Rescan Gens & Pallets"
 	rescanBtn.TextColor3 = Color3.fromRGB(220, 228, 245)
 	rescanBtn.Font = Enum.Font.GothamMedium
 	rescanBtn.TextSize = 11
@@ -3115,52 +3387,284 @@ local function createMenu()
 	addCorner(rescanBtn, 5)
 	addStroke(rescanBtn, Color3.fromRGB(45, 135, 255), 1, 0.45)
 	rescanBtn.MouseEnter:Connect(function()
-		setCursorOnRow(rescanBtn, 214, visLeft)
+		setCursorOnRow(rescanBtn, 314, visLeft)
 	end)
 	rescanBtn.MouseButton1Click:Connect(function()
-		setCursorOnRow(rescanBtn, 214, visLeft)
+		setCursorOnRow(rescanBtn, 314, visLeft)
 		updateWorldESP(true)
-		refreshAllVisuals()
+		refreshAllVisuals(true)
 	end)
 
-	addMidnightCheckbox(visRight, "Script Users Hat", 40, "ScriptUsersHat", "HatColorIdx", updateScriptUserHats)
-	addMidnightCheckbox(visRight, "Show Self Hat", 66, "ShowSelfHat", nil, updateScriptUserHats)
-	addChamsModeSelector(visRight, 94)
-	addMidnightCheckbox(visRight, "2D Box ESP", 124, "BoxESP", nil, updateOverlayBoxes)
-	addMidnightSlider(visRight, "Chams Alpha", 150, 0.1, 0.95, "FillAlpha", 2, refreshAllVisuals)
-	addMidnightCheckbox(visRight, "Bind list / Watermark / FPS", 188, "ShowBinds", nil, nil)
-	addMidnightCheckbox(visRight, "FPS Boost", 214, "FPSBoost", nil, setFPSBoost)
+	addOptionCycleRow(visRight, "Chams style", 34, function()
+		return ChamsModes[Config.ChamsModeIdx] or "Solid"
+	end, function()
+		Config.ChamsModeIdx = (Config.ChamsModeIdx % #ChamsModes) + 1
+	end, true)
+
+	addOptionCycleRow(visRight, "Hat style", 62, function()
+		return HatStyles[Config.HatStyleIdx] or "TopHat"
+	end, function()
+		Config.HatStyleIdx = (Config.HatStyleIdx % #HatStyles) + 1
+	end, true)
+
+	addMidnightSlider(visRight, "Chams Alpha", 90, 0.1, 0.95, "FillAlpha", 2, function()
+		refreshAllVisuals(false)
+	end)
+
+	-- Полноценный Color Picker в правой карточке Visuals
+	local pickerBox = Instance.new("Frame")
+	pickerBox.Size = UDim2.new(1, -24, 0, 146)
+	pickerBox.Position = UDim2.fromOffset(12, 132)
+	pickerBox.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+	pickerBox.BorderSizePixel = 0
+	pickerBox.Parent = visRight
+	addCorner(pickerBox, 6)
+	addStroke(pickerBox, Color3.fromRGB(38, 44, 58), 1, 0.2)
+
+	local pickerTargetBtn = Instance.new("TextButton")
+	pickerTargetBtn.Size = UDim2.new(1, -16, 0, 22)
+	pickerTargetBtn.Position = UDim2.fromOffset(8, 8)
+	pickerTargetBtn.BackgroundColor3 = Color3.fromRGB(26, 31, 42)
+	pickerTargetBtn.BorderSizePixel = 0
+	pickerTargetBtn.TextColor3 = Color3.fromRGB(235, 242, 255)
+	pickerTargetBtn.Font = Enum.Font.GothamBold
+	pickerTargetBtn.TextSize = 11
+	pickerTargetBtn.Parent = pickerBox
+	addCorner(pickerTargetBtn, 4)
+	addStroke(pickerTargetBtn, Color3.fromRGB(45, 135, 255), 1, 0.45)
+
+	local hueBar = Instance.new("TextButton")
+	hueBar.Size = UDim2.new(1, -44, 0, 18)
+	hueBar.Position = UDim2.fromOffset(8, 36)
+	hueBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	hueBar.BorderSizePixel = 0
+	hueBar.Text = ""
+	hueBar.AutoButtonColor = false
+	hueBar.Parent = pickerBox
+	addCorner(hueBar, 4)
+
+	local hueGrad = Instance.new("UIGradient")
+	hueGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+		ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
+		ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 255)),
+		ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
+		ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0)),
+	})
+	hueGrad.Parent = hueBar
+
+	local hueMarker = Instance.new("Frame")
+	hueMarker.Size = UDim2.fromOffset(6, 22)
+	hueMarker.AnchorPoint = Vector2.new(0.5, 0.5)
+	hueMarker.Position = UDim2.fromScale(0.12, 0.5)
+	hueMarker.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	hueMarker.BorderSizePixel = 0
+	hueMarker.Parent = hueBar
+	addCorner(hueMarker, 2)
+	addStroke(hueMarker, Color3.fromRGB(10, 12, 16), 1.5, 0)
+
+	local previewSwatch = Instance.new("Frame")
+	previewSwatch.Size = UDim2.fromOffset(26, 18)
+	previewSwatch.Position = UDim2.new(1, -34, 0, 36)
+	previewSwatch.BackgroundColor3 = Config.GenColor
+	previewSwatch.BorderSizePixel = 0
+	previewSwatch.Parent = pickerBox
+	addCorner(previewSwatch, 4)
+	addStroke(previewSwatch, Color3.fromRGB(240, 245, 255), 1, 0.3)
+
+	local valBar = Instance.new("TextButton")
+	valBar.Size = UDim2.new(1, -16, 0, 16)
+	valBar.Position = UDim2.fromOffset(8, 60)
+	valBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	valBar.BorderSizePixel = 0
+	valBar.Text = ""
+	valBar.AutoButtonColor = false
+	valBar.Parent = pickerBox
+	addCorner(valBar, 4)
+
+	local valGrad = Instance.new("UIGradient")
+	valGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.0, Color3.fromRGB(12, 14, 18)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(140, 180, 255)),
+		ColorSequenceKeypoint.new(1.0, Color3.fromRGB(255, 255, 255)),
+	})
+	valGrad.Parent = valBar
+
+	local valMarker = Instance.new("Frame")
+	valMarker.Size = UDim2.fromOffset(6, 20)
+	valMarker.AnchorPoint = Vector2.new(0.5, 0.5)
+	valMarker.Position = UDim2.fromScale(1.0, 0.5)
+	valMarker.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	valMarker.BorderSizePixel = 0
+	valMarker.Parent = valBar
+	addCorner(valMarker, 2)
+	addStroke(valMarker, Color3.fromRGB(10, 12, 16), 1.5, 0)
+
+	local presetGrid = Instance.new("Frame")
+	presetGrid.Size = UDim2.new(1, -16, 0, 52)
+	presetGrid.Position = UDim2.fromOffset(8, 84)
+	presetGrid.BackgroundTransparency = 1
+	presetGrid.Parent = pickerBox
+
+	local function syncPickerUI()
+		local tInfo = ColorTargets[Config.PickerTargetIdx] or ColorTargets[3]
+		local curCol = Config[tInfo.cfgKey] or Color3.fromRGB(255, 205, 65)
+		pickerTargetBtn.Text = "Target: " .. tInfo.label .. "  [Click to switch]"
+		previewSwatch.BackgroundColor3 = curCol
+		hueMarker.Position = UDim2.fromScale(math.clamp(Config.PickerHue, 0, 1), 0.5)
+		valMarker.Position = UDim2.fromScale(math.clamp(Config.PickerVal, 0, 1), 0.5)
+		valGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.0, Color3.fromRGB(10, 12, 16)),
+			ColorSequenceKeypoint.new(1.0, Color3.fromHSV(Config.PickerHue, Config.PickerSat, 1)),
+		})
+	end
+
+	local function applyColorToCurrentTarget(newCol)
+		local tInfo = ColorTargets[Config.PickerTargetIdx] or ColorTargets[3]
+		Config[tInfo.cfgKey] = newCol
+		syncPickerUI()
+		refreshAllVisuals(false)
+		for _, fn in ipairs(syncHandlers) do
+			pcall(fn)
+		end
+	end
+
+	selectPickerTarget = function(idx)
+		Config.PickerTargetIdx = math.clamp(tonumber(idx) or 1, 1, #ColorTargets)
+		local tInfo = ColorTargets[Config.PickerTargetIdx]
+		local c = Config[tInfo.cfgKey]
+		local h, s, v = Color3.toHSV(c)
+		Config.PickerHue = h
+		Config.PickerSat = (s > 0.05) and s or 0.85
+		Config.PickerVal = (v > 0.05) and v or 1.0
+		syncPickerUI()
+	end
+
+	pickerTargetBtn.MouseButton1Click:Connect(function()
+		selectPickerTarget((Config.PickerTargetIdx % #ColorTargets) + 1)
+	end)
+
+	local draggingHue = false
+	local function setHueFromX(x)
+		local absX = hueBar.AbsolutePosition.X
+		local absW = math.max(hueBar.AbsoluteSize.X, 1)
+		local pct = math.clamp((x - absX) / absW, 0, 1)
+		Config.PickerHue = pct
+		Config.PickerSat = 0.88
+		applyColorToCurrentTarget(Color3.fromHSV(Config.PickerHue, Config.PickerSat, Config.PickerVal))
+	end
+
+	hueBar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			draggingHue = true
+			setHueFromX(inp.Position.X)
+		end
+	end)
+
+	local draggingVal = false
+	local function setValFromX(x)
+		local absX = valBar.AbsolutePosition.X
+		local absW = math.max(valBar.AbsoluteSize.X, 1)
+		local pct = math.clamp((x - absX) / absW, 0, 1)
+		Config.PickerVal = math.clamp(pct, 0.12, 1.0)
+		applyColorToCurrentTarget(Color3.fromHSV(Config.PickerHue, Config.PickerSat, Config.PickerVal))
+	end
+
+	valBar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			draggingVal = true
+			setValFromX(inp.Position.X)
+		end
+	end)
+
+	trackConn(UserInputService.InputChanged:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseMovement then
+			if draggingHue then
+				setHueFromX(inp.Position.X)
+			elseif draggingVal then
+				setValFromX(inp.Position.X)
+			end
+		end
+	end))
+
+	trackConn(UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			draggingHue = false
+			draggingVal = false
+		end
+	end))
+
+	for i, pInfo in ipairs(ColorPaletteHues) do
+		local col = i - 1
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(0.25, -4, 0, 22)
+		btn.Position = UDim2.new((col % 4) * 0.25, (col % 4) == 0 and 0 or 2, 0, math.floor(col / 4) * 26)
+		local swatchCol = Color3.fromHSV(pInfo.h, 0.85, 1)
+		btn.BackgroundColor3 = swatchCol
+		btn.BorderSizePixel = 0
+		btn.Text = pInfo.name
+		btn.TextColor3 = Color3.fromRGB(15, 17, 22)
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 9
+		btn.Parent = presetGrid
+		addCorner(btn, 4)
+
+		btn.MouseButton1Click:Connect(function()
+			Config.PickerHue = pInfo.h
+			Config.PickerSat = 0.85
+			Config.PickerVal = 1.0
+			applyColorToCurrentTarget(swatchCol)
+		end)
+	end
+
+	table.insert(syncHandlers, syncPickerUI)
+	syncPickerUI()
 
 	-- Вкладка 2: Survivor
 	local survLeft = createCard(survPage, "Generator Automation", 0, 0, 0.5, -5)
 	local survRight = createCard(survPage, "Anti Hit & Swing TP", 0.5, 5, 0.5, -5)
 
-	addMidnightCheckbox(survLeft, "Auto SkillCheck", 40, "AutoSkillCheck", nil, nil)
-	addSkillKeySelector(survLeft, 70)
-	addMidnightSlider(survLeft, "Hit Window (deg)", 104, 8, 45, "SkillHitWindow", 0, nil)
-	addMidnightCheckbox(survLeft, "Smart Auto Repair", 148, "SmartRepair", nil, nil)
-	addMidnightSlider(survLeft, "Terror Pause Dist", 180, 10, 32, "SmartRepairPauseDist", 0, nil)
+	addMidnightCheckbox(survLeft, "Auto SkillCheck", 36, "AutoSkillCheck", nil, nil, nil)
+	addOptionCycleRow(survLeft, "Skill key", 66, function()
+		return (SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space).Name
+	end, function()
+		Config.SkillKeyIdx = (Config.SkillKeyIdx % #SkillActionKeys) + 1
+	end, false)
+	addMidnightSlider(survLeft, "Hit Window (deg)", 98, 8, 55, "SkillHitWindow", 0, nil)
+	addMidnightCheckbox(survLeft, "Smart Auto Repair", 140, "SmartRepair", nil, nil, nil)
+	addMidnightSlider(survLeft, "Terror Pause Dist", 172, 10, 32, "SmartRepairPauseDist", 0, nil)
 
-	addMidnightCheckbox(survRight, "Anti Hit", 40, "AntiHit", nil, nil)
-	addAntiHitModeSelector(survRight, 70)
-	addMidnightSlider(survRight, "AntiHit Radius", 102, 10, 26, "AntiHitRadius", 1, nil)
-	addMidnightSlider(survRight, "Dodge Step", 140, 4.5, 12.0, "DodgeStep", 1, nil)
-	addMidnightSlider(survRight, "Swing TP Dist", 178, 4.0, 13.0, "SwingTpDist", 1, nil)
-	addMidnightSlider(survRight, "Dodge Cooldown", 216, 0.12, 0.60, "AntiHitCooldown", 2, nil)
+	addMidnightCheckbox(survRight, "Anti Hit", 36, "AntiHit", nil, nil, nil)
+	addOptionCycleRow(survRight, "Dodge mode", 64, function()
+		return AntiHitModes[Config.AntiHitModeIdx] or "Swing TP"
+	end, function()
+		Config.AntiHitModeIdx = (Config.AntiHitModeIdx % #AntiHitModes) + 1
+	end, false)
+	addMidnightSlider(survRight, "Swing TP Delay (s)", 94, 0.00, 0.35, "SwingTpDelay", 2, nil)
+	addMidnightSlider(survRight, "Swing TP Dist", 130, 4.0, 14.0, "SwingTpDist", 1, nil)
+	addMidnightSlider(survRight, "AntiHit Radius", 166, 10, 26, "AntiHitRadius", 1, nil)
+	addMidnightSlider(survRight, "Dodge Step", 202, 4.5, 12.0, "DodgeStep", 1, nil)
+	addMidnightSlider(survRight, "Dodge Cooldown", 238, 0.12, 0.60, "AntiHitCooldown", 2, nil)
 
 	-- Вкладка 3: Killer
 	local killLeft = createCard(killerPage, "Smart Killer Auto Hit", 0, 0, 0.5, -5)
 	local killRight = createCard(killerPage, "Remote & Killer Utility", 0.5, 5, 0.5, -5)
 
-	addMidnightCheckbox(killLeft, "Killer Auto Hit", 40, "AutoHit", nil, nil)
-	addAutoHitModeSelector(killLeft, 70)
-	addMidnightSlider(killLeft, "AutoHit Radius", 104, 5, 16, "AutoHitRadius", 1, nil)
-	addMidnightSlider(killLeft, "Hit Lead (ms)", 144, 0, 350, "AutoHitLeadMs", 0, nil)
-	addMidnightSlider(killLeft, "Attack Cooldown", 184, 0.25, 1.2, "AutoHitCooldown", 2, nil)
+	addMidnightCheckbox(killLeft, "Killer Auto Hit", 36, "AutoHit", nil, nil, nil)
+	addOptionCycleRow(killLeft, "Hit method", 66, function()
+		return AutoHitModes[Config.AutoHitModeIdx] or "Auto"
+	end, function()
+		Config.AutoHitModeIdx = (Config.AutoHitModeIdx % #AutoHitModes) + 1
+	end, false)
+	addMidnightSlider(killLeft, "AutoHit Radius", 100, 5, 16, "AutoHitRadius", 1, nil)
+	addMidnightSlider(killLeft, "Hit Lead (ms)", 140, 0, 350, "AutoHitLeadMs", 0, nil)
+	addMidnightSlider(killLeft, "Attack Cooldown", 180, 0.25, 1.2, "AutoHitCooldown", 2, nil)
 
 	local remoteInput = Instance.new("TextBox")
 	remoteInput.Size = UDim2.new(1, -24, 0, 28)
-	remoteInput.Position = UDim2.fromOffset(12, 40)
+	remoteInput.Position = UDim2.fromOffset(12, 36)
 	remoteInput.BackgroundColor3 = Color3.fromRGB(15, 17, 22)
 	remoteInput.BorderSizePixel = 0
 	remoteInput.Text = Config.HitRemoteName
@@ -3180,7 +3684,7 @@ local function createMenu()
 
 	local rescanRemoteBtn = Instance.new("TextButton")
 	rescanRemoteBtn.Size = UDim2.new(1, -24, 0, 26)
-	rescanRemoteBtn.Position = UDim2.fromOffset(12, 74)
+	rescanRemoteBtn.Position = UDim2.fromOffset(12, 70)
 	rescanRemoteBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
 	rescanRemoteBtn.BorderSizePixel = 0
 	rescanRemoteBtn.Text = "↻  Rescan Hit Remote"
@@ -3191,17 +3695,17 @@ local function createMenu()
 	addCorner(rescanRemoteBtn, 5)
 	addStroke(rescanRemoteBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
 	rescanRemoteBtn.MouseEnter:Connect(function()
-		setCursorOnRow(rescanRemoteBtn, 74, killRight)
+		setCursorOnRow(rescanRemoteBtn, 70, killRight)
 	end)
 	rescanRemoteBtn.MouseButton1Click:Connect(function()
-		setCursorOnRow(rescanRemoteBtn, 74, killRight)
+		setCursorOnRow(rescanRemoteBtn, 70, killRight)
 		Config.HitRemoteName = string.gsub(remoteInput.Text or "", "^%s*(.-)%s*$", "%1")
 		findHitRemote(LocalPlayer.Character, true)
 	end)
 
 	local remStat = Instance.new("TextLabel")
 	remStat.Size = UDim2.new(1, -24, 0, 18)
-	remStat.Position = UDim2.fromOffset(12, 104)
+	remStat.Position = UDim2.fromOffset(12, 100)
 	remStat.BackgroundTransparency = 1
 	remStat.Text = "Remote: auto-detect"
 	remStat.TextColor3 = Color3.fromRGB(130, 165, 220)
@@ -3211,16 +3715,16 @@ local function createMenu()
 	remStat.Parent = killRight
 	RemoteStatusLabel = remStat
 
-	addMidnightCheckbox(killRight, "Auto Pickup / Hook", 132, "AutoPickupHook", nil, nil)
-	addMidnightSlider(killRight, "Interact Radius", 164, 5, 15, "PickupRadius", 1, nil)
+	addMidnightCheckbox(killRight, "Auto Pickup / Hook", 128, "AutoPickupHook", nil, nil, nil)
+	addMidnightSlider(killRight, "Interact Radius", 160, 5, 15, "PickupRadius", 1, nil)
 
 	-- Вкладка 4: Configs & Binds
 	local cfgLeft = createCard(cfgPage, "Configs & GitHub Update", 0, 0, 0.5, -5)
 	local cfgRight = createCard(cfgPage, "Keybinds & Panic Unload", 0.5, 5, 0.5, -5)
 
 	local nameBox = Instance.new("TextBox")
-	nameBox.Size = UDim2.new(1, -24, 0, 30)
-	nameBox.Position = UDim2.fromOffset(12, 42)
+	nameBox.Size = UDim2.new(1, -24, 0, 28)
+	nameBox.Position = UDim2.fromOffset(12, 36)
 	nameBox.BackgroundColor3 = Color3.fromRGB(15, 17, 22)
 	nameBox.BorderSizePixel = 0
 	nameBox.Text = "legit"
@@ -3235,8 +3739,8 @@ local function createMenu()
 
 	local function makeCfgBtn(txt, xScale, xOff, wScale, wOff, bg, cb)
 		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(wScale, wOff, 0, 28)
-		b.Position = UDim2.new(xScale, xOff, 0, 80)
+		b.Size = UDim2.new(wScale, wOff, 0, 26)
+		b.Position = UDim2.new(xScale, xOff, 0, 70)
 		b.BackgroundColor3 = bg
 		b.BorderSizePixel = 0
 		b.Text = txt
@@ -3246,38 +3750,63 @@ local function createMenu()
 		b.Parent = cfgLeft
 		addCorner(b, 5)
 		b.MouseEnter:Connect(function()
-			setCursorOnRow(b, 80, cfgLeft)
+			setCursorOnRow(b, 70, cfgLeft)
 		end)
 		b.MouseButton1Click:Connect(function()
-			setCursorOnRow(b, 80, cfgLeft)
+			setCursorOnRow(b, 70, cfgLeft)
 			cb()
 		end)
 	end
 
 	makeCfgBtn("SAVE", 0, 12, 0.33, -10, Color3.fromRGB(45, 135, 255), function()
-		local n = sanitizeCfgName(nameBox.Text)
-		MemoryConfigs[n] = serializeState()
-		setCfgStatus("Saved [" .. n .. "]")
+		saveConfigByName(nameBox.Text)
 	end)
 
 	makeCfgBtn("LOAD", 0.33, 6, 0.33, -10, Color3.fromRGB(36, 145, 95), function()
-		local n = sanitizeCfgName(nameBox.Text)
-		if MemoryConfigs[n] and applySerializedState(MemoryConfigs[n]) then
-			setCfgStatus("Loaded [" .. n .. "]")
-		else
-			setCfgStatus("Not found [" .. n .. "]")
-		end
+		loadConfigByName(nameBox.Text)
 	end)
 
 	makeCfgBtn("DEL", 0.66, 0, 0.34, -12, Color3.fromRGB(165, 52, 62), function()
-		local n = sanitizeCfgName(nameBox.Text)
-		MemoryConfigs[n] = nil
-		setCfgStatus("Deleted [" .. n .. "]")
+		deleteConfigByName(nameBox.Text)
+	end)
+
+	local presetLegitBtn = Instance.new("TextButton")
+	presetLegitBtn.Size = UDim2.new(0.5, -15, 0, 24)
+	presetLegitBtn.Position = UDim2.fromOffset(12, 102)
+	presetLegitBtn.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
+	presetLegitBtn.BorderSizePixel = 0
+	presetLegitBtn.Text = "Preset: LEGIT"
+	presetLegitBtn.TextColor3 = Color3.fromRGB(175, 235, 205)
+	presetLegitBtn.Font = Enum.Font.GothamBold
+	presetLegitBtn.TextSize = 10
+	presetLegitBtn.Parent = cfgLeft
+	addCorner(presetLegitBtn, 5)
+	addStroke(presetLegitBtn, Color3.fromRGB(36, 145, 95), 1, 0.45)
+	presetLegitBtn.MouseButton1Click:Connect(function()
+		nameBox.Text = "legit"
+		loadConfigByName("legit")
+	end)
+
+	local presetRageBtn = Instance.new("TextButton")
+	presetRageBtn.Size = UDim2.new(0.5, -15, 0, 24)
+	presetRageBtn.Position = UDim2.new(0.5, 3, 0, 102)
+	presetRageBtn.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
+	presetRageBtn.BorderSizePixel = 0
+	presetRageBtn.Text = "Preset: RAGE"
+	presetRageBtn.TextColor3 = Color3.fromRGB(255, 175, 185)
+	presetRageBtn.Font = Enum.Font.GothamBold
+	presetRageBtn.TextSize = 10
+	presetRageBtn.Parent = cfgLeft
+	addCorner(presetRageBtn, 5)
+	addStroke(presetRageBtn, Color3.fromRGB(185, 55, 70), 1, 0.45)
+	presetRageBtn.MouseButton1Click:Connect(function()
+		nameBox.Text = "rage"
+		loadConfigByName("rage")
 	end)
 
 	local markUserBtn = Instance.new("TextButton")
-	markUserBtn.Size = UDim2.new(1, -24, 0, 26)
-	markUserBtn.Position = UDim2.fromOffset(12, 114)
+	markUserBtn.Size = UDim2.new(1, -24, 0, 24)
+	markUserBtn.Position = UDim2.fromOffset(12, 132)
 	markUserBtn.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
 	markUserBtn.BorderSizePixel = 0
 	markUserBtn.Text = "🎩  MARK / UNMARK HAT USER"
@@ -3288,16 +3817,16 @@ local function createMenu()
 	addCorner(markUserBtn, 5)
 	addStroke(markUserBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
 	markUserBtn.MouseEnter:Connect(function()
-		setCursorOnRow(markUserBtn, 114, cfgLeft)
+		setCursorOnRow(markUserBtn, 132, cfgLeft)
 	end)
 	markUserBtn.MouseButton1Click:Connect(function()
-		setCursorOnRow(markUserBtn, 114, cfgLeft)
+		setCursorOnRow(markUserBtn, 132, cfgLeft)
 		toggleManualScriptUserMark()
 	end)
 
 	local checkUpdateBtn = Instance.new("TextButton")
 	checkUpdateBtn.Size = UDim2.new(1, -24, 0, 26)
-	checkUpdateBtn.Position = UDim2.fromOffset(12, 146)
+	checkUpdateBtn.Position = UDim2.fromOffset(12, 162)
 	checkUpdateBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
 	checkUpdateBtn.BorderSizePixel = 0
 	checkUpdateBtn.Text = "☁  CHECK UPDATE (1337)"
@@ -3308,20 +3837,20 @@ local function createMenu()
 	addCorner(checkUpdateBtn, 5)
 	addStroke(checkUpdateBtn, Color3.fromRGB(45, 135, 255), 1, 0.35)
 	checkUpdateBtn.MouseEnter:Connect(function()
-		setCursorOnRow(checkUpdateBtn, 146, cfgLeft)
+		setCursorOnRow(checkUpdateBtn, 162, cfgLeft)
 	end)
 	checkUpdateBtn.MouseButton1Click:Connect(function()
-		setCursorOnRow(checkUpdateBtn, 146, cfgLeft)
+		setCursorOnRow(checkUpdateBtn, 162, cfgLeft)
 		task.spawn(function()
 			checkGitHubUpdate()
 		end)
 	end)
 
 	local cfgStat = Instance.new("TextLabel")
-	cfgStat.Size = UDim2.new(1, -24, 0, 36)
-	cfgStat.Position = UDim2.fromOffset(12, 178)
+	cfgStat.Size = UDim2.new(1, -24, 0, 44)
+	cfgStat.Position = UDim2.fromOffset(12, 194)
 	cfgStat.BackgroundTransparency = 1
-	cfgStat.Text = "Status: Ready (Remote/Tool AutoHit)"
+	cfgStat.Text = "Status: Ready (Gen/Pallet ESP + Picker + Cfg)"
 	cfgStat.TextColor3 = Color3.fromRGB(145, 156, 178)
 	cfgStat.Font = Enum.Font.Gotham
 	cfgStat.TextSize = 11
@@ -3330,14 +3859,14 @@ local function createMenu()
 	cfgStat.Parent = cfgLeft
 	CfgStatusLabel = cfgStat
 
-	addAnyKeyBinder(cfgRight, "AutoHit Bind", 40, "AutoHit")
-	addAnyKeyBinder(cfgRight, "AntiHit Bind", 72, "AntiHit")
-	addAnyKeyBinder(cfgRight, "SkillCheck Bind", 104, "AutoSkillCheck")
-	addAnyKeyBinder(cfgRight, "Panic Unload", 136, "PanicUnload")
+	addAnyKeyBinder(cfgRight, "AutoHit Bind", 38, "AutoHit")
+	addAnyKeyBinder(cfgRight, "AntiHit Bind", 70, "AntiHit")
+	addAnyKeyBinder(cfgRight, "SkillCheck Bind", 102, "AutoSkillCheck")
+	addAnyKeyBinder(cfgRight, "Panic Unload", 134, "PanicUnload")
 
 	local unloadBtn = Instance.new("TextButton")
 	unloadBtn.Size = UDim2.new(1, -24, 0, 30)
-	unloadBtn.Position = UDim2.fromOffset(12, 178)
+	unloadBtn.Position = UDim2.fromOffset(12, 176)
 	unloadBtn.BackgroundColor3 = Color3.fromRGB(175, 48, 58)
 	unloadBtn.BorderSizePixel = 0
 	unloadBtn.Text = "✖  UNLOAD SCRIPT"
@@ -3347,7 +3876,7 @@ local function createMenu()
 	unloadBtn.Parent = cfgRight
 	addCorner(unloadBtn, 5)
 	unloadBtn.MouseEnter:Connect(function()
-		setCursorOnRow(unloadBtn, 178, cfgRight)
+		setCursorOnRow(unloadBtn, 176, cfgRight)
 	end)
 	unloadBtn.MouseButton1Click:Connect(unloadScript)
 
@@ -3360,7 +3889,7 @@ local function createMenu()
 	switchTab("Visuals")
 	MenuGui = gui
 	MainWindow.Visible = true
-	refreshAllVisuals()
+	refreshAllVisuals(true)
 end
 
 local function hookPlayer(plr)
@@ -3371,7 +3900,7 @@ local function hookPlayer(plr)
 			if plr == LocalPlayer then
 				findHitRemote(LocalPlayer.Character, true)
 			end
-			pcall(refreshAllVisuals)
+			pcall(refreshAllVisuals, true)
 		end
 	end))
 end
@@ -3409,7 +3938,7 @@ trackConn(UserInputService.InputBegan:Connect(function(inp, gp)
 			pcall(ListeningBindButton)
 			ListeningBindButton = nil
 		end
-		pcall(refreshAllVisuals)
+		pcall(refreshAllVisuals, false)
 		return
 	end
 
@@ -3419,20 +3948,20 @@ trackConn(UserInputService.InputBegan:Connect(function(inp, gp)
 
 	if inp.KeyCode == State.MenuKey and MainWindow then
 		MainWindow.Visible = not MainWindow.Visible
-		pcall(refreshAllVisuals)
+		pcall(refreshAllVisuals, false)
 	elseif inp.KeyCode == Binds.PanicUnload then
 		unloadScript()
 	elseif inp.KeyCode == Binds.AutoHit then
 		State.AutoHit = not State.AutoHit
-		pcall(refreshAllVisuals)
+		pcall(refreshAllVisuals, false)
 		if SyncAllUI then SyncAllUI() end
 	elseif inp.KeyCode == Binds.AntiHit then
 		State.AntiHit = not State.AntiHit
-		pcall(refreshAllVisuals)
+		pcall(refreshAllVisuals, false)
 		if SyncAllUI then SyncAllUI() end
 	elseif inp.KeyCode == Binds.AutoSkillCheck then
 		State.AutoSkillCheck = not State.AutoSkillCheck
-		pcall(refreshAllVisuals)
+		pcall(refreshAllVisuals, false)
 		if SyncAllUI then SyncAllUI() end
 	end
 end))
@@ -3443,6 +3972,9 @@ trackConn(RunService.RenderStepped:Connect(function()
 	end
 	if State.BoxESP then
 		pcall(updateOverlayBoxes)
+	end
+	if State.ScriptUsersHat then
+		pcall(updateHatViewVisibility)
 	end
 end))
 
@@ -3464,7 +3996,7 @@ task.spawn(function()
 	if MainWindow then
 		MainWindow.Visible = true
 		pcall(findHitRemote, LocalPlayer.Character, true)
-		pcall(refreshAllVisuals)
+		pcall(refreshAllVisuals, true)
 	end
 
 	local hue = 0
@@ -3489,7 +4021,8 @@ task.spawn(function()
 			if State.GeneratorsESP or State.MapObjectsESP or State.BloodScratchESP then
 				pcall(updateWorldESP, false)
 			end
-			if ChamsModes[Config.ChamsModeIdx] == "Pulse" and (State.SurvivorsESP or State.KillerESP) then
+			local curChams = ChamsModes[Config.ChamsModeIdx] or "Solid"
+			if (curChams == "Pulse" or curChams == "Scanline") and (State.SurvivorsESP or State.KillerESP) then
 				pcall(updateSurvivorESP, false)
 				pcall(updateKillerESP, false)
 			end
@@ -3506,7 +4039,7 @@ task.spawn(function()
 			end
 			if tickIdx % 30 == 0 then
 				pcall(announceScriptPresence)
-				pcall(updateScriptUserHats)
+				pcall(updateScriptUserHats, false)
 			end
 		end
 	end
