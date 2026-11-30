@@ -1,4 +1,4 @@
--- Район насилия / Violence District: RafSimmonsTeam Safe Launcher Edition
+-- Район насилия / Violence District: RafSimmonsTeam Full Edition (Swing TP Anti Hit + Persistent Binds + loading 1337jr + GitHub 1337 Updater)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
@@ -21,7 +21,6 @@ if not LocalPlayer then
 	LocalPlayer = Players.LocalPlayer
 end
 
--- Снимаем прошлую копию, если скрипт запускается повторно
 if getgenv and getgenv().RafSimmonsTeam_Unload then
 	pcall(getgenv().RafSimmonsTeam_Unload)
 end
@@ -117,6 +116,7 @@ local ColorPresets = {
 
 local ChamsModes = { "Solid", "Outline", "Pulse", "X-Ray" }
 local SkillActionKeys = { Enum.KeyCode.Space, Enum.KeyCode.E, Enum.KeyCode.F }
+local AntiHitModes = { "Smart Dash", "Strafe", "Swing TP" }
 
 local State = {
 	SurvivorsESP = false,
@@ -160,6 +160,9 @@ local Config = {
 		"blood", "scratch", "trail", "step", "noise", "loud", "puddle",
 		"кров", "след", "шум"
 	},
+	SwingKeywords = {
+		"swing", "slash", "attack", "hit", "lunge", "m1", "punch", "strike", "chop", "stab", "удар", "замах", "атак"
+	},
 
 	SurvColorIdx = 1,
 	KillColorIdx = 2,
@@ -173,9 +176,11 @@ local Config = {
 	SkillHitWindow = 16,
 	FillAlpha = 0.62,
 
-	AntiHitRadius = 15,
-	DodgeStep = 6.2,
-	AntiHitCooldown = 0.36,
+	AntiHitModeIdx = 3,
+	AntiHitRadius = 17,
+	DodgeStep = 8.5,
+	SwingTpDist = 7.5,
+	AntiHitCooldown = 0.24,
 
 	AutoHitRadius = 9.5,
 	AutoHitCooldown = 0.55,
@@ -191,7 +196,7 @@ local Config = {
 }
 
 local GitHubUpdater = {
-	Version = "1.4.1",
+	Version = "1.4.3",
 	ScriptUrl = "https://raw.githubusercontent.com/nerestbot-dot/dbdrobloxcheats/main/1337",
 	Checking = false,
 }
@@ -209,8 +214,8 @@ local ScannedWorld = false
 
 local SavedLighting = nil
 local MemoryConfigs = {
-	legit = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=false;RepairHighlight=true;BoxESP=true;AutoSkillCheck=true;SmartRepair=false;AntiHit=true;AutoHit=false;AutoPickupHook=false;FPSBoost=true;ChamsModeIdx=1;SkillKeyIdx=1",
-	rage = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=true;RepairHighlight=true;BoxESP=true;AutoSkillCheck=true;SmartRepair=true;AntiHit=true;AutoHit=true;AutoPickupHook=true;FPSBoost=true;ChamsModeIdx=4;SkillKeyIdx=1",
+	legit = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=false;RepairHighlight=true;BoxESP=true;AutoSkillCheck=true;SmartRepair=false;AntiHit=true;AutoHit=false;AutoPickupHook=false;FPSBoost=true;ChamsModeIdx=1;SkillKeyIdx=1;AntiHitModeIdx=3",
+	rage = "SurvivorsESP=true;KillerESP=true;GeneratorsESP=true;MapObjectsESP=true;BloodScratchESP=true;RepairHighlight=true;BoxESP=true;AutoSkillCheck=true;SmartRepair=true;AntiHit=true;AutoHit=true;AutoPickupHook=true;FPSBoost=true;ChamsModeIdx=4;SkillKeyIdx=1;AntiHitModeIdx=3",
 }
 
 local MenuGui = nil
@@ -234,6 +239,7 @@ local prevNeedleAngle = nil
 local prevNeedleTime = nil
 local isHoldingRepair = false
 local pulsePhase = 0
+local lastStrafeSide = 1
 
 local RayParams = RaycastParams.new()
 RayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -842,9 +848,10 @@ local function refreshAllVisuals()
 		WatermarkWidget.Visible = State.ShowWatermark
 	end
 	if BindsContent then
+		local modeName = AntiHitModes[Config.AntiHitModeIdx] or "Smart Dash"
 		local lines = {
 			string.format("AutoHit [%s]: %s", Binds.AutoHit.Name, State.AutoHit and "ON" or "OFF"),
-			string.format("AntiHit [%s]: %s", Binds.AntiHit.Name, State.AntiHit and "ON" or "OFF"),
+			string.format("AntiHit [%s]: %s (%s)", Binds.AntiHit.Name, State.AntiHit and "ON" or "OFF", modeName),
 			string.format("SkillChk [%s]: %s", Binds.AutoSkillCheck.Name, State.AutoSkillCheck and "ON" or "OFF"),
 			string.format("Panic/Unload: [%s]", Binds.PanicUnload.Name),
 		}
@@ -1148,9 +1155,72 @@ local function tickSmartRepair()
 	end
 end
 
--- Anti Hit
+-- Anti Hit (Smart Dash + Strafe + Swing TP при замахе киллера)
+local function isKillerSwinging(killerChar, killerRoot, myPos)
+	if not killerChar or not killerRoot then
+		return false
+	end
+
+	for _, flagName in ipairs({ "IsAttacking", "Attacking", "Swinging", "Lunging", "InAttack" }) do
+		local f = killerChar:FindFirstChild(flagName)
+		if f and f:IsA("BoolValue") and f.Value == true then
+			return true
+		end
+	end
+
+	local kHum = killerChar:FindFirstChildOfClass("Humanoid")
+	local animator = kHum and kHum:FindFirstChildOfClass("Animator")
+	local tracks = nil
+	if animator then
+		pcall(function()
+			tracks = animator:GetPlayingAnimationTracks()
+		end)
+	elseif kHum then
+		pcall(function()
+			tracks = kHum:GetPlayingAnimationTracks()
+		end)
+	end
+
+	if tracks then
+		for _, tr in ipairs(tracks) do
+			if tr and tr.IsPlaying then
+				local animName = tr.Animation and tr.Animation.Name or tr.Name or ""
+				if matchesKeywords(animName, Config.SwingKeywords) then
+					return true
+				end
+				-- Если анимация с высоким приоритетом Action запущена на скорости > 0.8 рядом с целью
+				if (tr.Priority == Enum.AnimationPriority.Action or tr.Priority == Enum.AnimationPriority.Action2 or tr.Priority == Enum.AnimationPriority.Action3 or tr.Priority == Enum.AnimationPriority.Action4)
+					and tr.TimePosition < 0.45
+					and tr.Speed > 0.7
+				then
+					return true
+				end
+			end
+		end
+	end
+
+	-- Запасная проверка: киллер вплотную смотрит на игрока и резко ускоряется (выпад / M1 lunge)
+	local toMe = myPos - killerRoot.Position
+	local dist = toMe.Magnitude
+	if dist <= 11.5 then
+		local flatToMe = Vector3.new(toMe.X, 0, toMe.Z)
+		local lookFlat = Vector3.new(killerRoot.CFrame.LookVector.X, 0, killerRoot.CFrame.LookVector.Z)
+		local velFlat = Vector3.new(killerRoot.AssemblyLinearVelocity.X, 0, killerRoot.AssemblyLinearVelocity.Z)
+		if flatToMe.Magnitude > 0.05 and lookFlat.Magnitude > 0.05 then
+			local facing = flatToMe.Unit:Dot(lookFlat.Unit) > 0.55
+			local lunging = velFlat.Magnitude >= 18 and flatToMe.Unit:Dot(velFlat.Unit) > 0.55
+			if facing and (lunging or dist <= 7.8) then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
 local function findThreatKiller(myPos)
 	local bestRoot = nil
+	local bestChar = nil
 	local bestScore = math.huge
 
 	for _, plr in ipairs(Players:GetPlayers()) do
@@ -1161,25 +1231,49 @@ local function findThreatKiller(myPos)
 				local toMe = myPos - kRoot.Position
 				local dist = toMe.Magnitude
 				if dist <= Config.AntiHitRadius then
-					local flatDir = Vector3.new(toMe.X, 0, toMe.Z)
+					local flatToMe = Vector3.new(toMe.X, 0, toMe.Z)
 					local lookFlat = Vector3.new(kRoot.CFrame.LookVector.X, 0, kRoot.CFrame.LookVector.Z)
-					local aimingFactor = 1
-					if flatDir.Magnitude > 0.01 and lookFlat.Magnitude > 0.01 then
-						if flatDir.Unit:Dot(lookFlat.Unit) > 0.35 then
-							aimingFactor = 0.65
+					local velFlat = Vector3.new(kRoot.AssemblyLinearVelocity.X, 0, kRoot.AssemblyLinearVelocity.Z)
+
+					local weight = 1.0
+					if flatToMe.Magnitude > 0.05 then
+						local dirToMe = flatToMe.Unit
+						if lookFlat.Magnitude > 0.05 and dirToMe:Dot(lookFlat.Unit) > 0.35 then
+							weight *= 0.65
+						end
+						if velFlat.Magnitude > 2.0 and dirToMe:Dot(velFlat.Unit) > 0.25 then
+							weight *= 0.72
 						end
 					end
-					local score = dist * aimingFactor
+
+					local score = dist * weight
 					if score < bestScore then
 						bestScore = score
 						bestRoot = kRoot
+						bestChar = plr.Character
 					end
 				end
 			end
 		end
 	end
 
-	return bestRoot
+	return bestRoot, bestChar
+end
+
+local function measureClearPath(originPos, dir, maxDist, char)
+	RayParams.FilterDescendantsInstances = { char }
+	local probeStart = originPos + Vector3.new(0, 0.5, 0)
+	local hit = Workspace:Raycast(probeStart, dir * maxDist, RayParams)
+	if not hit then
+		return maxDist, false
+	end
+	local distToHit = (hit.Position - probeStart).Magnitude
+	local hitPart = hit.Instance
+	local lowStep = false
+	if hitPart and hitPart:IsA("BasePart") and hitPart.Size.Y <= 3.2 then
+		lowStep = true
+	end
+	return math.max(0, distToHit - 0.85), lowStep
 end
 
 local function tickAntiHit()
@@ -1198,55 +1292,129 @@ local function tickAntiHit()
 		return
 	end
 
-	local kRoot = findThreatKiller(root.Position)
+	local kRoot, kChar = findThreatKiller(root.Position)
 	if not kRoot then
 		return
 	end
 
+	local mode = AntiHitModes[Config.AntiHitModeIdx] or "Smart Dash"
+
+	-- Режим Swing TP срабатывает только в момент замаха / выпада киллера
+	if mode == "Swing TP" then
+		if not isKillerSwinging(kChar, kRoot, root.Position) then
+			return
+		end
+	end
+
 	local awayFlat = Vector3.new(root.Position.X - kRoot.Position.X, 0, root.Position.Z - kRoot.Position.Z)
-	if awayFlat.Magnitude < 0.01 then
+	if awayFlat.Magnitude < 0.05 then
 		local back = root.CFrame.LookVector * -1
 		awayFlat = Vector3.new(back.X, 0, back.Z)
 	end
+	if awayFlat.Magnitude < 0.05 then
+		awayFlat = Vector3.new(0, 0, 1)
+	end
+
 	local awayDir = awayFlat.Unit
 	local leftDir = Vector3.new(-awayDir.Z, 0, awayDir.X)
 	local rightDir = Vector3.new(awayDir.Z, 0, -awayDir.X)
 
-	local candidateDirs = {
-		(leftDir * 0.78 + awayDir * 0.62).Unit,
-		(rightDir * 0.78 + awayDir * 0.62).Unit,
-		awayDir,
-		leftDir,
-		rightDir,
-	}
+	lastStrafeSide = -lastStrafeSide
+	local primarySide = (lastStrafeSide > 0) and leftDir or rightDir
+	local secondarySide = (lastStrafeSide > 0) and rightDir or leftDir
 
-	RayParams.FilterDescendantsInstances = { char }
+	local candidates
+	local targetStep
+	if mode == "Swing TP" then
+		targetStep = Config.SwingTpDist
+		candidates = {
+			(primarySide * 0.85 + awayDir * 0.52).Unit,
+			(secondarySide * 0.85 + awayDir * 0.52).Unit,
+			primarySide,
+			secondarySide,
+			awayDir,
+			(-awayDir * 0.65 + primarySide * 0.76).Unit,
+		}
+	elseif mode == "Strafe" then
+		targetStep = Config.DodgeStep
+		candidates = {
+			primarySide,
+			secondarySide,
+			(primarySide * 0.75 + awayDir * 0.66).Unit,
+			(secondarySide * 0.75 + awayDir * 0.66).Unit,
+			awayDir,
+		}
+	else
+		targetStep = Config.DodgeStep
+		candidates = {
+			(primarySide * 0.82 + awayDir * 0.57).Unit,
+			(secondarySide * 0.82 + awayDir * 0.57).Unit,
+			primarySide,
+			secondarySide,
+			awayDir,
+		}
+	end
 
 	local chosenDir = nil
-	local bestClearance = -1
+	local chosenClear = 0
+	local needJump = false
+	local probeDist = math.max(targetStep + 1.5, 5.5)
 
-	for _, dir in ipairs(candidateDirs) do
-		local hit = Workspace:Raycast(root.Position, dir * (Config.DodgeStep + 1.4), RayParams)
-		local clearDist = hit and (hit.Position - root.Position).Magnitude or (Config.DodgeStep + 1.4)
-		if not hit then
+	for _, dir in ipairs(candidates) do
+		local clearDist, lowStep = measureClearPath(root.Position, dir, probeDist, char)
+		if clearDist >= math.min(targetStep, 4.2) then
 			chosenDir = dir
+			chosenClear = clearDist
+			needJump = lowStep
 			break
-		elseif clearDist > bestClearance then
-			bestClearance = clearDist
+		elseif clearDist > chosenClear then
 			chosenDir = dir
+			chosenClear = clearDist
+			needJump = lowStep
 		end
 	end
 
-	if chosenDir then
-		lastDodge = now
+	if not chosenDir or chosenClear < 2.2 then
+		return
+	end
+
+	lastDodge = now
+	releaseRepairKey()
+
+	local distToKiller = (root.Position - kRoot.Position).Magnitude
+	local stepDist = math.clamp(chosenClear, 2.2, targetStep)
+
+	if mode == "Swing TP" then
 		pcall(function()
-			local step = math.clamp(bestClearance > 0 and (bestClearance - 0.8) or Config.DodgeStep, 2.5, Config.DodgeStep)
-			hum:MoveTo(root.Position + (chosenDir * step))
-			if (root.Position - kRoot.Position).Magnitude <= (Config.AntiHitRadius * 0.65) then
-				hum.Jump = true
+			local destPos = root.Position + (chosenDir * stepDist)
+			-- Проверяем пол под точкой ТП, чтобы не улететь в пустоту
+			RayParams.FilterDescendantsInstances = { char }
+			local floorHit = Workspace:Raycast(destPos + Vector3.new(0, 3, 0), Vector3.new(0, -10, 0), RayParams)
+			if floorHit then
+				local rotOnly = root.CFrame - root.CFrame.Position
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.CFrame = CFrame.new(destPos) * rotOnly
+				setCfgStatus(string.format("Swing TP! [%.1fm]", stepDist))
 			end
 		end)
+		return
 	end
+
+	pcall(function()
+		hum:MoveTo(root.Position + (chosenDir * stepDist))
+		if needJump or distToKiller <= (Config.AntiHitRadius * 0.55) then
+			hum.Jump = true
+		end
+		if mode == "Smart Dash" and not root.Anchored then
+			local dashSpeed = math.clamp(stepDist * 4.4, 24, 52)
+			local currentVel = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(
+				chosenDir.X * dashSpeed,
+				math.max(currentVel.Y, needJump and 26 or currentVel.Y),
+				chosenDir.Z * dashSpeed
+			)
+		end
+	end)
 end
 
 -- Killer Auto Hit + Auto Pickup / Hook
@@ -1494,7 +1662,7 @@ end
 
 local function serializeState()
 	return string.format(
-		"SurvivorsESP=%s;KillerESP=%s;GeneratorsESP=%s;MapObjectsESP=%s;BloodScratchESP=%s;RepairHighlight=%s;BoxESP=%s;AutoSkillCheck=%s;SmartRepair=%s;AntiHit=%s;AutoHit=%s;AutoPickupHook=%s;FPSBoost=%s;ChamsModeIdx=%d;SkillKeyIdx=%d",
+		"SurvivorsESP=%s;KillerESP=%s;GeneratorsESP=%s;MapObjectsESP=%s;BloodScratchESP=%s;RepairHighlight=%s;BoxESP=%s;AutoSkillCheck=%s;SmartRepair=%s;AntiHit=%s;AutoHit=%s;AutoPickupHook=%s;FPSBoost=%s;ChamsModeIdx=%d;SkillKeyIdx=%d;AntiHitModeIdx=%d",
 		tostring(State.SurvivorsESP),
 		tostring(State.KillerESP),
 		tostring(State.GeneratorsESP),
@@ -1509,7 +1677,8 @@ local function serializeState()
 		tostring(State.AutoPickupHook),
 		tostring(State.FPSBoost),
 		tonumber(Config.ChamsModeIdx) or 1,
-		tonumber(Config.SkillKeyIdx) or 1
+		tonumber(Config.SkillKeyIdx) or 1,
+		tonumber(Config.AntiHitModeIdx) or 3
 	)
 end
 
@@ -1586,7 +1755,7 @@ local function createMenu()
 	gui.Parent = parentGui
 
 	local bindsBox = Instance.new("Frame")
-	bindsBox.Size = UDim2.fromOffset(215, 152)
+	bindsBox.Size = UDim2.fromOffset(225, 152)
 	bindsBox.Position = UDim2.fromOffset(440, 88)
 	bindsBox.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 	bindsBox.BorderSizePixel = 0
@@ -2078,6 +2247,57 @@ local function createMenu()
 		syncMode()
 	end
 
+	local function addAntiHitModeSelector(card, y)
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, -24, 0, 26)
+		row.Position = UDim2.fromOffset(12, y)
+		row.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
+		row.BackgroundTransparency = 1
+		row.Parent = card
+		addCorner(row, 4)
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(0.45, -6, 1, 0)
+		lbl.Position = UDim2.fromOffset(6, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = "Dodge mode"
+		lbl.TextColor3 = Color3.fromRGB(205, 212, 226)
+		lbl.Font = Enum.Font.Gotham
+		lbl.TextSize = 11
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.Parent = row
+
+		local modeBtn = Instance.new("TextButton")
+		modeBtn.Size = UDim2.new(0.55, -4, 1, -2)
+		modeBtn.Position = UDim2.new(0.45, 2, 0, 1)
+		modeBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
+		modeBtn.BorderSizePixel = 0
+		modeBtn.TextColor3 = Color3.fromRGB(225, 235, 255)
+		modeBtn.Font = Enum.Font.GothamMedium
+		modeBtn.TextSize = 11
+		modeBtn.Parent = row
+		addCorner(modeBtn, 5)
+		addStroke(modeBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
+
+		local function syncAntiHitMode()
+			modeBtn.Text = AntiHitModes[Config.AntiHitModeIdx] or "Swing TP"
+		end
+
+		modeBtn.MouseEnter:Connect(function()
+			setCursorOnRow(row, y, card)
+		end)
+
+		modeBtn.MouseButton1Click:Connect(function()
+			setCursorOnRow(row, y, card)
+			Config.AntiHitModeIdx = (Config.AntiHitModeIdx % #AntiHitModes) + 1
+			syncAntiHitMode()
+			refreshAllVisuals()
+		end)
+
+		table.insert(syncHandlers, syncAntiHitMode)
+		syncAntiHitMode()
+	end
+
 	local function addSkillKeySelector(card, y)
 		local row = Instance.new("Frame")
 		row.Size = UDim2.new(1, -24, 0, 26)
@@ -2275,7 +2495,7 @@ local function createMenu()
 
 	-- Вкладка 2: Survivor
 	local survLeft = createCard(survPage, "Generator Automation", 0, 0, 0.5, -5)
-	local survRight = createCard(survPage, "Defense & Evasion", 0.5, 5, 0.5, -5)
+	local survRight = createCard(survPage, "Anti Hit & Swing TP", 0.5, 5, 0.5, -5)
 
 	addMidnightCheckbox(survLeft, "Auto SkillCheck", 40, "AutoSkillCheck", nil, nil)
 	addSkillKeySelector(survLeft, 70)
@@ -2283,9 +2503,12 @@ local function createMenu()
 	addMidnightCheckbox(survLeft, "Smart Auto Repair", 148, "SmartRepair", nil, nil)
 	addMidnightSlider(survLeft, "Terror Pause Dist", 180, 10, 32, "SmartRepairPauseDist", 0, nil)
 
-	addMidnightCheckbox(survRight, "Improved Anti Hit", 40, "AntiHit", nil, nil)
-	addMidnightSlider(survRight, "AntiHit Radius", 74, 8, 24, "AntiHitRadius", 1, nil)
-	addMidnightSlider(survRight, "Dodge Step", 118, 3.5, 9.0, "DodgeStep", 1, nil)
+	addMidnightCheckbox(survRight, "Anti Hit", 40, "AntiHit", nil, nil)
+	addAntiHitModeSelector(survRight, 70)
+	addMidnightSlider(survRight, "AntiHit Radius", 102, 10, 26, "AntiHitRadius", 1, nil)
+	addMidnightSlider(survRight, "Dodge Step", 140, 4.5, 12.0, "DodgeStep", 1, nil)
+	addMidnightSlider(survRight, "Swing TP Dist", 178, 4.0, 13.0, "SwingTpDist", 1, nil)
+	addMidnightSlider(survRight, "Dodge Cooldown", 216, 0.12, 0.60, "AntiHitCooldown", 2, nil)
 
 	-- Вкладка 3: Killer
 	local killLeft = createCard(killerPage, "Killer Combat", 0, 0, 0.5, -5)
@@ -2502,7 +2725,6 @@ trackConn(RunService.RenderStepped:Connect(function()
 	end
 end))
 
--- Сначала создаём меню, чтобы оно гарантированно открылось даже при лагах или лоадере
 local menuOk, menuErr = pcall(createMenu)
 if not menuOk then
 	warn("[RafSimmonsTeam] Menu create error:", menuErr)
@@ -2522,14 +2744,17 @@ task.spawn(function()
 	end
 
 	local hue = 0
-	local slowTick = 0
+	local tickIdx = 0
 	while ScriptAlive do
 		task.wait(0.03)
-		slowTick += 1
+		tickIdx += 1
 		if State.AutoSkillCheck then
 			pcall(tickAutoSkillCheck)
 		end
-		if slowTick % 3 == 0 then
+		if State.AntiHit then
+			pcall(tickAntiHit)
+		end
+		if tickIdx % 3 == 0 then
 			hue = (hue + 0.015) % 1
 			pulsePhase += 0.25
 			if HackerLabel and HackerLabel.Parent then
@@ -2548,9 +2773,6 @@ task.spawn(function()
 				pcall(tickSmartRepair)
 			else
 				pcall(releaseRepairKey)
-			end
-			if State.AntiHit then
-				pcall(tickAntiHit)
 			end
 			if State.AutoHit then
 				pcall(tickAutoHit)
