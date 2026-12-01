@@ -1,4 +1,4 @@
--- Район насилия / Violence District: RafSimmonsTeam Full Edition (Arc-Aware AutoSkillCheck 1337jr + Safe Away Swing TP + Strict Killer Look-Check Alert + Auto-Heal + Smooth Cam Swing TP + Midnight/Neverlose Config System + Remote/Tool/Input AutoHit + Accurate Distance + Script User Hat System + Fixed 2D Box ESP + Persistent Binds + FOV & Camera Zoom Sliders + loading 1337jr + GitHub 1337 Updater)
+-- Район насилия / Violence District: RafSimmonsTeam Full Edition (Safe Away Swing TP + Strict Killer Look-Check Alert + Auto-Heal + Smooth Cam Swing TP + Midnight/Neverlose Config System + Remote/Tool/Input AutoHit + Accurate Distance + Script User Hat System + Fixed 2D Box ESP + Persistent Binds + Custom FOV + Menu Cursor Fix + loading 1337jr + GitHub 1337 Updater)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
@@ -129,7 +129,6 @@ local ColorPresets = {
 }
 
 local ChamsModes = { "Solid", "Outline", "Pulse", "X-Ray" }
-local SkillActionKeys = { Enum.KeyCode.Space, Enum.KeyCode.E, Enum.KeyCode.F }
 local AntiHitModes = { "Smart Dash", "Strafe", "Swing TP" }
 local AutoHitModes = { "Auto", "Remote", "Tool", "Input" }
 
@@ -146,9 +145,7 @@ local State = {
 	ShowSelfHat = true,
 
 	CustomFOV = false,
-	CameraZoom = false,
 
-	AutoSkillCheck = false,
 	SmartRepair = false,
 	AutoHeal = false,
 	SpottedAlert = true,
@@ -165,7 +162,6 @@ local State = {
 local Binds = {
 	AutoHit = Enum.KeyCode.H,
 	AntiHit = Enum.KeyCode.J,
-	AutoSkillCheck = Enum.KeyCode.K,
 	PanicUnload = Enum.KeyCode.Delete,
 }
 
@@ -205,16 +201,9 @@ local Config = {
 	HatColorIdx = 4,
 
 	ChamsModeIdx = 1,
-	SkillKeyIdx = 1,
-	SkillHitWindow = 14,
-	SkillLeadDeg = 6,
-	SkillHitDelayMs = 0,
-	SkillScreenRadius = 400,
-	SkillMinRingSize = 60,
 	FillAlpha = 0.62,
 
 	CameraFOV = 85,
-	CameraZoomDist = 16.0,
 
 	SpotAlertRadius = 52,
 	SpotLookThreshold = 0.64,
@@ -237,14 +226,13 @@ local Config = {
 	SmartRepairPauseDist = 18,
 	HealRadius = 8.5,
 	PickupRadius = 9,
-	SkillCheckCooldown = 0.30,
 	MaxGenHighlights = 10,
 	MaxMapHighlights = 12,
 	MaxScanNodes = 1400,
 }
 
 local GitHubUpdater = {
-	Version = "1.5.4",
+	Version = "1.5.5",
 	ScriptUrl = "https://raw.githubusercontent.com/nerestbot-dot/dbdrobloxcheats/main/1337",
 	Checking = false,
 }
@@ -268,9 +256,14 @@ local LastRemoteScan = 0
 local SavedLighting = nil
 local SavedCameraState = {
 	FOV = nil,
-	MinZoom = nil,
-	MaxZoom = nil,
-	ZoomApplied = false,
+}
+
+local CursorState = {
+	Active = false,
+	SavedMouseIconEnabled = nil,
+	SavedMouseBehavior = nil,
+	Gui = nil,
+	Pointer = nil,
 }
 
 local MemoryConfigs = {
@@ -278,15 +271,14 @@ local MemoryConfigs = {
 		State = {
 			SurvivorsESP = true, KillerESP = true, GeneratorsESP = true, MapObjectsESP = true,
 			BloodScratchESP = false, RepairHighlight = true, BoxESP = true,
-			ScriptUsersHat = true, ShowSelfHat = true, CustomFOV = true, CameraZoom = false,
-			AutoSkillCheck = true, SmartRepair = false, AutoHeal = true, SpottedAlert = true,
+			ScriptUsersHat = true, ShowSelfHat = true, CustomFOV = true,
+			SmartRepair = false, AutoHeal = true, SpottedAlert = true,
 			AntiHit = true, AutoHit = false, AutoPickupHook = false, FPSBoost = true,
 			ShowBinds = true, ShowWatermark = true,
 		},
 		Config = {
-			ChamsModeIdx = 1, SkillKeyIdx = 1, AntiHitModeIdx = 3, AutoHitModeIdx = 1,
-			FillAlpha = 0.62, CameraFOV = 85, CameraZoomDist = 15.0,
-			SkillHitWindow = 14, SkillLeadDeg = 6, SkillHitDelayMs = 0,
+			ChamsModeIdx = 1, AntiHitModeIdx = 3, AutoHitModeIdx = 1,
+			FillAlpha = 0.62, CameraFOV = 85,
 			SpotAlertRadius = 52, SpotLookThreshold = 0.64,
 			SmartRepairPauseDist = 18, HealRadius = 8.5,
 			AntiHitRadius = 17, DodgeStep = 8.5, SwingTpDist = 8.5, AntiHitCooldown = 0.24,
@@ -295,22 +287,21 @@ local MemoryConfigs = {
 			BloodColorIdx = 5, RepairColorIdx = 4, HatColorIdx = 4, HitRemoteName = "",
 		},
 		Binds = {
-			AutoHit = "H", AntiHit = "J", AutoSkillCheck = "K", PanicUnload = "Delete",
+			AutoHit = "H", AntiHit = "J", PanicUnload = "Delete",
 		},
 	},
 	rage = {
 		State = {
 			SurvivorsESP = true, KillerESP = true, GeneratorsESP = true, MapObjectsESP = true,
 			BloodScratchESP = true, RepairHighlight = true, BoxESP = true,
-			ScriptUsersHat = true, ShowSelfHat = true, CustomFOV = true, CameraZoom = true,
-			AutoSkillCheck = true, SmartRepair = true, AutoHeal = true, SpottedAlert = true,
+			ScriptUsersHat = true, ShowSelfHat = true, CustomFOV = true,
+			SmartRepair = true, AutoHeal = true, SpottedAlert = true,
 			AntiHit = true, AutoHit = true, AutoPickupHook = true, FPSBoost = true,
 			ShowBinds = true, ShowWatermark = true,
 		},
 		Config = {
-			ChamsModeIdx = 4, SkillKeyIdx = 1, AntiHitModeIdx = 3, AutoHitModeIdx = 1,
-			FillAlpha = 0.55, CameraFOV = 95, CameraZoomDist = 22.0,
-			SkillHitWindow = 18, SkillLeadDeg = 7, SkillHitDelayMs = 0,
+			ChamsModeIdx = 4, AntiHitModeIdx = 3, AutoHitModeIdx = 1,
+			FillAlpha = 0.55, CameraFOV = 95,
 			SpotAlertRadius = 60, SpotLookThreshold = 0.58,
 			SmartRepairPauseDist = 14, HealRadius = 9.5,
 			AntiHitRadius = 19, DodgeStep = 9.5, SwingTpDist = 9.5, AntiHitCooldown = 0.20,
@@ -319,7 +310,7 @@ local MemoryConfigs = {
 			BloodColorIdx = 5, RepairColorIdx = 4, HatColorIdx = 4, HitRemoteName = "",
 		},
 		Binds = {
-			AutoHit = "H", AntiHit = "J", AutoSkillCheck = "K", PanicUnload = "Delete",
+			AutoHit = "H", AntiHit = "J", PanicUnload = "Delete",
 		},
 	},
 }
@@ -346,13 +337,10 @@ local ListeningBindButton = nil
 
 local lastDodge = 0
 local lastAttack = 0
-local lastSkillHit = 0
 local lastPickupTick = 0
 local lastHealPromptTick = 0
 local lastSpotSoundTick = 0
 local wasSpotted = false
-local prevNeedleAngle = nil
-local prevNeedleTime = nil
 local isHoldingRepair = false
 local isHoldingHeal = false
 local pulsePhase = 0
@@ -377,18 +365,144 @@ local function safeDestroy(obj)
 	end
 end
 
--- FOV и отдаление камеры
+local function addCorner(inst, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r or 6)
+	c.Parent = inst
+	return c
+end
+
+local function addStroke(inst, col, thick, transp)
+	local s = Instance.new("UIStroke")
+	s.Color = col or Color3.fromRGB(34, 38, 48)
+	s.Thickness = thick or 1
+	s.Transparency = transp or 0
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = inst
+	return s
+end
+
+-- Управление курсором при открытии/закрытии меню
+local function ensureCustomCursorGui()
+	local parentGui = getUiParent()
+	if not parentGui then
+		return nil
+	end
+	if CursorState.Gui and CursorState.Gui.Parent == parentGui and CursorState.Pointer and CursorState.Pointer.Parent then
+		return CursorState.Pointer
+	end
+
+	safeDestroy(parentGui:FindFirstChild("RafSimmonsTeam_Cursor"))
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "RafSimmonsTeam_Cursor"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 50
+	gui.Parent = parentGui
+
+	local pointer = Instance.new("TextLabel")
+	pointer.Name = "CursorArrow"
+	pointer.Size = UDim2.fromOffset(22, 22)
+	pointer.BackgroundTransparency = 1
+	pointer.Text = "➤"
+	pointer.TextColor3 = Color3.fromRGB(255, 255, 255)
+	pointer.TextStrokeColor3 = Color3.fromRGB(12, 14, 20)
+	pointer.TextStrokeTransparency = 0
+	pointer.Font = Enum.Font.GothamBold
+	pointer.TextSize = 18
+	pointer.Rotation = -35
+	pointer.Visible = false
+	pointer.ZIndex = 100
+	pointer.Parent = gui
+
+	CursorState.Gui = gui
+	CursorState.Pointer = pointer
+	return pointer
+end
+
+local function updateCustomCursorPos()
+	if not CursorState.Active or not ScriptAlive then
+		if CursorState.Pointer then
+			CursorState.Pointer.Visible = false
+		end
+		return
+	end
+
+	local pointer = ensureCustomCursorGui()
+	if not pointer then
+		return
+	end
+
+	local loc = UserInputService:GetMouseLocation()
+	pointer.Position = UDim2.fromOffset(loc.X - 3, loc.Y - 2)
+	pointer.Visible = true
+end
+
+local function setMenuCursorState(shouldShow)
+	if not ScriptAlive then
+		shouldShow = false
+	end
+
+	if shouldShow then
+		if not CursorState.Active then
+			pcall(function()
+				CursorState.SavedMouseIconEnabled = UserInputService.MouseIconEnabled
+				CursorState.SavedMouseBehavior = UserInputService.MouseBehavior
+			end)
+			CursorState.Active = true
+		end
+
+		pcall(function()
+			UserInputService.MouseIconEnabled = true
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		end)
+
+		local plrMouse = LocalPlayer and LocalPlayer:GetMouse()
+		if plrMouse then
+			pcall(function()
+				plrMouse.Icon = ""
+			end)
+		end
+
+		updateCustomCursorPos()
+	else
+		if CursorState.Active then
+			local prevIcon = CursorState.SavedMouseIconEnabled
+			local prevBehavior = CursorState.SavedMouseBehavior
+			CursorState.Active = false
+			CursorState.SavedMouseIconEnabled = nil
+			CursorState.SavedMouseBehavior = nil
+
+			if CursorState.Pointer then
+				CursorState.Pointer.Visible = false
+			end
+
+			pcall(function()
+				if prevIcon ~= nil then
+					UserInputService.MouseIconEnabled = prevIcon
+				end
+				if prevBehavior ~= nil then
+					UserInputService.MouseBehavior = prevBehavior
+				end
+			end)
+		elseif CursorState.Pointer then
+			CursorState.Pointer.Visible = false
+		end
+	end
+end
+
+local function syncMenuVisibilityAndCursor()
+	local isOpen = ScriptAlive and MainWindow ~= nil and MainWindow.Parent ~= nil and MainWindow.Visible == true
+	setMenuCursorState(isOpen)
+end
+
+-- FOV камеры
 local function captureCameraBaseline()
 	local cam = Workspace.CurrentCamera
 	if cam and SavedCameraState.FOV == nil then
 		pcall(function()
 			SavedCameraState.FOV = cam.FieldOfView
-		end)
-	end
-	if LocalPlayer and SavedCameraState.MinZoom == nil then
-		pcall(function()
-			SavedCameraState.MinZoom = LocalPlayer.CameraMinZoomDistance
-			SavedCameraState.MaxZoom = LocalPlayer.CameraMaxZoomDistance
 		end)
 	end
 end
@@ -399,19 +513,10 @@ local function restoreCameraBaseline()
 		if cam and SavedCameraState.FOV ~= nil then
 			cam.FieldOfView = SavedCameraState.FOV
 		end
-		if LocalPlayer and SavedCameraState.ZoomApplied then
-			if SavedCameraState.MinZoom ~= nil then
-				LocalPlayer.CameraMinZoomDistance = SavedCameraState.MinZoom
-			end
-			if SavedCameraState.MaxZoom ~= nil then
-				LocalPlayer.CameraMaxZoomDistance = SavedCameraState.MaxZoom
-			end
-			SavedCameraState.ZoomApplied = false
-		end
 	end)
 end
 
-local function updateCameraFOVAndZoom(dt)
+local function updateCameraFOV(dt)
 	if not ScriptAlive then
 		return
 	end
@@ -431,49 +536,6 @@ local function updateCameraFOVAndZoom(dt)
 			end
 		elseif SavedCameraState.FOV ~= nil and math.abs(cam.FieldOfView - SavedCameraState.FOV) > 0.05 then
 			cam.FieldOfView = SavedCameraState.FOV
-		end
-
-		if State.CameraZoom and cam.CameraType == Enum.CameraType.Custom then
-			local targetZoom = math.clamp(Config.CameraZoomDist or 16, 5, 45)
-			SavedCameraState.ZoomApplied = true
-			if LocalPlayer.CameraMaxZoomDistance < targetZoom then
-				LocalPlayer.CameraMaxZoomDistance = targetZoom
-			end
-			if LocalPlayer.CameraMinZoomDistance > targetZoom then
-				LocalPlayer.CameraMinZoomDistance = math.max(0.5, targetZoom - 2)
-			end
-
-			local char = LocalPlayer.Character
-			local root = char and char:FindFirstChild("HumanoidRootPart")
-			if root and not CamSmoothState.Active and not State.AutoHit then
-				local pivotPos = root.Position + Vector3.new(0, 1.5, 0)
-				local curDist = (cam.CFrame.Position - pivotPos).Magnitude
-				if curDist < (targetZoom - 0.35) then
-					local stepAlpha = dt and math.clamp(dt * 10, 0.08, 0.35) or 0.2
-					local desiredDist = curDist + ((targetZoom - curDist) * stepAlpha)
-					local lookDir = cam.CFrame.LookVector
-					if lookDir.Magnitude > 0.05 then
-						local rayOrigin = pivotPos
-						local rayVec = -lookDir.Unit * desiredDist
-						RayParams.FilterDescendantsInstances = { char }
-						local hit = Workspace:Raycast(rayOrigin, rayVec, RayParams)
-						local safeDist = desiredDist
-						if hit then
-							safeDist = math.max(2.5, (hit.Position - rayOrigin).Magnitude - 0.8)
-						end
-						local desiredPos = pivotPos - (lookDir.Unit * safeDist)
-						cam.CFrame = CFrame.lookAt(desiredPos, desiredPos + lookDir)
-					end
-				end
-			end
-		elseif SavedCameraState.ZoomApplied and (not dt or not State.CameraZoom) then
-			if SavedCameraState.MinZoom ~= nil then
-				LocalPlayer.CameraMinZoomDistance = SavedCameraState.MinZoom
-			end
-			if SavedCameraState.MaxZoom ~= nil then
-				LocalPlayer.CameraMaxZoomDistance = SavedCameraState.MaxZoom
-			end
-			SavedCameraState.ZoomApplied = false
 		end
 	end)
 end
@@ -533,23 +595,6 @@ local function startSmoothCameraLookAt(targetRoot, durationSec)
 			stopSmoothCameraLookAt()
 		end
 	end)
-end
-
-local function addCorner(inst, r)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, r or 6)
-	c.Parent = inst
-	return c
-end
-
-local function addStroke(inst, col, thick, transp)
-	local s = Instance.new("UIStroke")
-	s.Color = col or Color3.fromRGB(34, 38, 48)
-	s.Thickness = thick or 1
-	s.Transparency = transp or 0
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = inst
-	return s
 end
 
 local function addAccentGradient(inst, accentCol)
@@ -1681,7 +1726,8 @@ local function refreshAllVisuals()
 	updateOverlayBoxes()
 	updateScriptUserHats()
 	updateSpottedAlert()
-	updateCameraFOVAndZoom()
+	updateCameraFOV()
+	syncMenuVisibilityAndCursor()
 
 	if BindsWidget then
 		BindsWidget.Visible = State.ShowBinds
@@ -1695,303 +1741,15 @@ local function refreshAllVisuals()
 		local lines = {
 			string.format("AutoHit [%s]: %s (%s)", Binds.AutoHit.Name, State.AutoHit and "ON" or "OFF", hitMode),
 			string.format("AntiHit [%s]: %s (%s)", Binds.AntiHit.Name, State.AntiHit and "ON" or "OFF", modeName),
-			string.format("SkillChk [%s]: %s", Binds.AutoSkillCheck.Name, State.AutoSkillCheck and "ON" or "OFF"),
 			string.format("Panic/Unload: [%s]", Binds.PanicUnload.Name),
 		}
 		if State.CustomFOV then table.insert(lines, string.format("FOV [%d]", math.floor(Config.CameraFOV + 0.5))) end
-		if State.CameraZoom then table.insert(lines, string.format("Zoom [%.1f]", Config.CameraZoomDist)) end
 		if State.SmartRepair then table.insert(lines, "Smart Repair [ON]") end
 		if State.AutoHeal then table.insert(lines, "Auto Heal [ON]") end
 		if State.SpottedAlert then table.insert(lines, "Look Alert [ON]") end
 		if State.AutoPickupHook then table.insert(lines, "Auto Pickup/Hook [ON]") end
 		if State.FPSBoost then table.insert(lines, "FPS Boost [ON]") end
 		BindsContent.Text = table.concat(lines, "\n")
-	end
-end
-
--- AutoSkillCheck 1337jr (попадает на ЖИРНУЮ дугу с опережением и предсказанием скорости стрелки)
-local function normAngle(deg)
-	local a = deg % 360
-	if a < 0 then
-		a += 360
-	end
-	return a
-end
-
-local function angleDiff(a, b)
-	local d = math.abs(normAngle(a) - normAngle(b)) % 360
-	if d > 180 then
-		d = 360 - d
-	end
-	return d
-end
-
-local function elemAngle(obj, center)
-	if not obj or not obj:IsA("GuiObject") then
-		return nil
-	end
-	if math.abs(obj.Rotation) > 0.5 then
-		return normAngle(obj.Rotation)
-	end
-	local grad = obj:FindFirstChildWhichIsA("UIGradient", true)
-	if grad and math.abs(grad.Rotation) > 0.5 then
-		return normAngle(grad.Rotation)
-	end
-	if center then
-		local c = obj.AbsolutePosition + (obj.AbsoluteSize * 0.5)
-		local delta = c - center
-		if delta.Magnitude > 5 then
-			return normAngle(math.deg(math.atan2(delta.Y, delta.X)))
-		end
-	end
-	return nil
-end
-
-local function isNeedle(inst)
-	if not (inst:IsA("GuiObject") and inst.Visible) then
-		return false
-	end
-	local low = string.lower(inst.Name)
-	if string.find(low, "needle", 1, true)
-		or string.find(low, "arrow", 1, true)
-		or string.find(low, "pointer", 1, true)
-		or string.find(low, "indicator", 1, true)
-		or string.find(low, "cursor", 1, true)
-	then
-		return true
-	end
-	if inst:IsA("ImageLabel") or inst:IsA("ImageButton") then
-		local c = inst.ImageColor3
-		if c.R > 0.5 and c.G < 0.45 and c.B < 0.45 then
-			return true
-		end
-	elseif inst:IsA("Frame") then
-		local c = inst.BackgroundColor3
-		if c.R > 0.5 and c.G < 0.45 and c.B < 0.45 then
-			return true
-		end
-	end
-	return false
-end
-
-local function isSuccessArc(inst, ringCenter, ringRadius)
-	if not (inst:IsA("GuiObject") and inst.Visible) then
-		return false
-	end
-	local sz = inst.AbsoluteSize
-	if sz.X < 6 or sz.Y < 6 then
-		return false
-	end
-
-	local low = string.lower(inst.Name)
-	if string.find(low, "success", 1, true)
-		or string.find(low, "goodzone", 1, true)
-		or string.find(low, "hitzone", 1, true)
-		or string.find(low, "whitezone", 1, true)
-		or string.find(low, "greenzone", 1, true)
-		or string.find(low, "safezone", 1, true)
-		or string.find(low, "good", 1, true)
-		or string.find(low, "hit", 1, true)
-		or string.find(low, "zone", 1, true)
-	then
-		return true
-	end
-
-	local function checkColor(c)
-		local isWhite = c.R > 0.75 and c.G > 0.75 and c.B > 0.75
-		local isGreen = c.G > 0.45 and c.G > c.R * 1.3 and c.G > c.B * 1.1
-		return isWhite or isGreen
-	end
-
-	if inst:IsA("ImageLabel") or inst:IsA("ImageButton") then
-		if checkColor(inst.ImageColor3) and inst.ImageTransparency < 0.6 then
-			local c = inst.AbsolutePosition + (sz * 0.5)
-			local distFromCenter = (c - ringCenter).Magnitude
-			if distFromCenter > (ringRadius * 0.3) then
-				return true
-			end
-		end
-	elseif inst:IsA("Frame") then
-		if checkColor(inst.BackgroundColor3) and inst.BackgroundTransparency < 0.6 then
-			local c = inst.AbsolutePosition + (sz * 0.5)
-			local distFromCenter = (c - ringCenter).Magnitude
-			if distFromCenter > (ringRadius * 0.3) then
-				return true
-			end
-		end
-	end
-
-	return false
-end
-
-local function findSuccessArcAngle(ringObj, ringCenter, ringRadius, needleObj)
-	if not ringObj then
-		return 190
-	end
-
-	local bestAngle = nil
-	local bestScore = -1
-
-	for _, ch in ipairs(ringObj:GetDescendants()) do
-		if ch ~= needleObj and isSuccessArc(ch, ringCenter, ringRadius) then
-			local a = elemAngle(ch, ringCenter)
-			if a then
-				local score = 1
-				local low = string.lower(ch.Name)
-				if string.find(low, "success", 1, true)
-					or string.find(low, "good", 1, true)
-					or string.find(low, "hit", 1, true)
-				then
-					score += 10
-				end
-				if string.find(low, "zone", 1, true) then
-					score += 5
-				end
-				if score > bestScore then
-					bestScore = score
-					bestAngle = a
-				end
-			end
-		end
-	end
-
-	if not bestAngle then
-		for _, ch in ipairs(ringObj:GetDescendants()) do
-			if ch ~= needleObj and ch:IsA("GuiObject") and ch.Visible then
-				local a = elemAngle(ch, ringCenter)
-				if a and math.abs(ch.Rotation or 0) > 5 then
-					bestAngle = a
-					break
-				end
-			end
-		end
-	end
-
-	return bestAngle or 190
-end
-
-local function collectSkillRoots()
-	local roots = {}
-	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if pg then
-		table.insert(roots, pg)
-	end
-	if CoreGui then
-		table.insert(roots, CoreGui)
-	end
-	return roots
-end
-
-local function tickAutoSkillCheck()
-	if not State.AutoSkillCheck then
-		prevNeedleAngle = nil
-		prevNeedleTime = nil
-		return
-	end
-
-	local now = os.clock()
-	local cd = Config.SkillCheckCooldown or 0.30
-	if now - lastSkillHit < cd then
-		return
-	end
-
-	local cam = Workspace.CurrentCamera
-	local screenCenter = cam
-		and Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
-		or Vector2.new(960, 540)
-
-	local ringObj = nil
-	local needleObj = nil
-	local bestNDist = math.huge
-	local screenRadius = Config.SkillScreenRadius or 400
-	local minRingSize = Config.SkillMinRingSize or 60
-	local checked = 0
-
-	for _, root in ipairs(collectSkillRoots()) do
-		for _, desc in ipairs(root:GetDescendants()) do
-			if MenuGui and (desc == MenuGui or desc:IsDescendantOf(MenuGui)) then
-				continue
-			end
-			if LoaderGui and (desc == LoaderGui or desc:IsDescendantOf(LoaderGui)) then
-				continue
-			end
-			if EspOverlayGui and (desc == EspOverlayGui or desc:IsDescendantOf(EspOverlayGui)) then
-				continue
-			end
-			checked += 1
-			if checked > 1300 then
-				break
-			end
-			if desc:IsA("GuiObject") and desc.Visible then
-				local sz = desc.AbsoluteSize
-				local center = desc.AbsolutePosition + (sz * 0.5)
-				local distFromScreen = (center - screenCenter).Magnitude
-
-				if distFromScreen <= screenRadius then
-					if not ringObj then
-						local isSquarish = math.abs(sz.X - sz.Y) <= 50
-						local bigEnough = sz.X >= minRingSize
-						if isSquarish and bigEnough then
-							ringObj = desc
-						end
-					end
-					if isNeedle(desc) and distFromScreen < bestNDist then
-						bestNDist = distFromScreen
-						needleObj = desc
-					end
-				end
-			end
-		end
-		if ringObj and needleObj then
-			break
-		end
-	end
-
-	if not needleObj then
-		prevNeedleAngle = nil
-		prevNeedleTime = nil
-		return
-	end
-
-	local ringCenter = ringObj
-		and (ringObj.AbsolutePosition + (ringObj.AbsoluteSize * 0.5))
-		or screenCenter
-	local ringRadius = ringObj
-		and (math.max(ringObj.AbsoluteSize.X, ringObj.AbsoluteSize.Y) * 0.5)
-		or 80
-
-	local curAngle = elemAngle(needleObj, ringCenter)
-	if not curAngle then
-		return
-	end
-
-	local predictedAngle = curAngle
-	if prevNeedleAngle and prevNeedleTime then
-		local dt = now - prevNeedleTime
-		if dt > 0.004 and dt < 0.3 then
-			local delta = ((curAngle - prevNeedleAngle + 180) % 360) - 180
-			if math.abs(delta) < 120 then
-				local angularVel = delta / dt
-				local reactionSec = 0.025 + ((Config.SkillHitDelayMs or 0) / 1000)
-				predictedAngle = normAngle(curAngle + (angularVel * reactionSec))
-			end
-		end
-	end
-	prevNeedleAngle = curAngle
-	prevNeedleTime = now
-
-	local arcSearchRoot = ringObj or needleObj:FindFirstAncestorWhichIsA("GuiObject")
-	local arcAngle = findSuccessArcAngle(arcSearchRoot, ringCenter, ringRadius, needleObj)
-	local targetAngle = normAngle(arcAngle - (Config.SkillLeadDeg or 6))
-	local tolerance = math.clamp(Config.SkillHitWindow or 14, 8, 30)
-
-	if angleDiff(predictedAngle, targetAngle) <= tolerance then
-		lastSkillHit = now
-		prevNeedleAngle = nil
-		prevNeedleTime = nil
-		local hitKey = SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space
-		sendKeyTap(hitKey, Config.SkillHitDelayMs or 0)
-		setCfgStatus(string.format("SkillCheck HIT [%s] arc=%.0f -> tgt=%.0f", hitKey.Name, arcAngle, targetAngle))
 	end
 end
 
@@ -2915,6 +2673,7 @@ local function unloadScript()
 	end
 	ScriptAlive = false
 	wasSpotted = false
+	setMenuCursorState(false)
 	stopSmoothCameraLookAt()
 	restoreCameraBaseline()
 	releaseRepairKey()
@@ -2929,6 +2688,9 @@ local function unloadScript()
 	safeDestroy(MenuGui)
 	safeDestroy(LoaderGui)
 	safeDestroy(EspOverlayGui)
+	safeDestroy(CursorState.Gui)
+	CursorState.Gui = nil
+	CursorState.Pointer = nil
 	for _, conn in ipairs(Connections) do
 		pcall(function()
 			conn:Disconnect()
@@ -3073,13 +2835,13 @@ local function buildConfigPayload()
 	local saveConfigKeys = {
 		"SurvColorIdx", "KillColorIdx", "GenColorIdx", "MapObjColorIdx",
 		"BloodColorIdx", "RepairColorIdx", "HatColorIdx",
-		"ChamsModeIdx", "SkillKeyIdx", "SkillHitWindow", "SkillLeadDeg", "SkillHitDelayMs", "FillAlpha",
-		"CameraFOV", "CameraZoomDist",
+		"ChamsModeIdx", "FillAlpha",
+		"CameraFOV",
 		"SpotAlertRadius", "SpotLookThreshold",
 		"AntiHitModeIdx", "AntiHitRadius", "DodgeStep", "SwingTpDist", "AntiHitCooldown",
 		"AutoHitModeIdx", "HitRemoteName", "EquipHitTool", "AutoHitRadius",
 		"AutoHitCooldown", "AutoHitLeadMs", "UseMouseAttack",
-		"SmartRepairPauseDist", "HealRadius", "PickupRadius", "SkillCheckCooldown",
+		"SmartRepairPauseDist", "HealRadius", "PickupRadius",
 	}
 	for _, k in ipairs(saveConfigKeys) do
 		if Config[k] ~= nil then
@@ -3295,6 +3057,7 @@ local function createMenu()
 
 	safeDestroy(parentGui:FindFirstChild("RafSimmonsTeam_UI"))
 	ensureOverlayGui()
+	ensureCustomCursorGui()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RafSimmonsTeam_UI"
@@ -3351,7 +3114,7 @@ local function createMenu()
 	SpottedAlertSub = spotSub
 
 	local bindsBox = Instance.new("Frame")
-	bindsBox.Size = UDim2.fromOffset(235, 192)
+	bindsBox.Size = UDim2.fromOffset(235, 174)
 	bindsBox.Position = UDim2.fromOffset(440, 88)
 	bindsBox.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 	bindsBox.BorderSizePixel = 0
@@ -3416,8 +3179,8 @@ local function createMenu()
 	wmText.Parent = wm
 
 	local main = Instance.new("Frame")
-	main.Size = UDim2.fromOffset(600, 424)
-	main.Position = UDim2.fromOffset(55, 124)
+	main.Size = UDim2.fromOffset(600, 412)
+	main.Position = UDim2.fromOffset(55, 130)
 	main.BackgroundColor3 = Color3.fromRGB(15, 17, 22)
 	main.BorderSizePixel = 0
 	main.Visible = wasWindowVisible
@@ -3621,7 +3384,7 @@ local function createMenu()
 	end
 
 	addCategoryLabel("Visuals", 54)
-	addTabButton("Visuals", "👁", "ESP & Camera", 76)
+	addTabButton("Visuals", "👁", "ESP & FOV", 76)
 	addCategoryLabel("Roles", 120)
 	addTabButton("Survivor", "🛡", "Survivor", 142)
 	addTabButton("Killer", "🔪", "Killer", 176)
@@ -3950,60 +3713,9 @@ local function createMenu()
 		syncAutoHitMode()
 	end
 
-	local function addSkillKeySelector(card, y)
-		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, -24, 0, 26)
-		row.Position = UDim2.fromOffset(12, y)
-		row.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
-		row.BackgroundTransparency = 1
-		row.Parent = card
-		addCorner(row, 4)
-
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(0.45, -6, 1, 0)
-		lbl.Position = UDim2.fromOffset(6, 0)
-		lbl.BackgroundTransparency = 1
-		lbl.Text = "Skill key"
-		lbl.TextColor3 = Color3.fromRGB(205, 212, 226)
-		lbl.Font = Enum.Font.Gotham
-		lbl.TextSize = 11
-		lbl.TextXAlignment = Enum.TextXAlignment.Left
-		lbl.Parent = row
-
-		local keyBtn = Instance.new("TextButton")
-		keyBtn.Size = UDim2.new(0.55, -4, 1, -2)
-		keyBtn.Position = UDim2.new(0.45, 2, 0, 1)
-		keyBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
-		keyBtn.BorderSizePixel = 0
-		keyBtn.TextColor3 = Color3.fromRGB(225, 235, 255)
-		keyBtn.Font = Enum.Font.GothamMedium
-		keyBtn.TextSize = 11
-		keyBtn.Parent = row
-		addCorner(keyBtn, 5)
-		addStroke(keyBtn, Color3.fromRGB(45, 135, 255), 1, 0.4)
-
-		local function syncKey()
-			local k = SkillActionKeys[Config.SkillKeyIdx] or Enum.KeyCode.Space
-			keyBtn.Text = k.Name
-		end
-
-		keyBtn.MouseEnter:Connect(function()
-			setCursorOnRow(row, y, card)
-		end)
-
-		keyBtn.MouseButton1Click:Connect(function()
-			setCursorOnRow(row, y, card)
-			Config.SkillKeyIdx = (Config.SkillKeyIdx % #SkillActionKeys) + 1
-			syncKey()
-		end)
-
-		table.insert(syncHandlers, syncKey)
-		syncKey()
-	end
-
 	local function addMidnightSlider(card, labelText, y, minVal, maxVal, configKey, decimals, onSlide)
 		local holder = Instance.new("Frame")
-		holder.Size = UDim2.new(1, -24, 0, 30)
+		holder.Size = UDim2.new(1, -24, 0, 32)
 		holder.Position = UDim2.fromOffset(12, y)
 		holder.BackgroundColor3 = Color3.fromRGB(27, 35, 50)
 		holder.BackgroundTransparency = 1
@@ -4033,7 +3745,7 @@ local function createMenu()
 
 		local track = Instance.new("TextButton")
 		track.Size = UDim2.new(1, -8, 0, 4)
-		track.Position = UDim2.fromOffset(4, 20)
+		track.Position = UDim2.fromOffset(4, 21)
 		track.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
 		track.BorderSizePixel = 0
 		track.Text = ""
@@ -4106,23 +3818,21 @@ local function createMenu()
 		updateSliderVisual()
 	end
 
-	-- Вкладка 1: Visuals & Camera
+	-- Вкладка 1: Visuals & FOV
 	local visLeft = createCard(visualPage, "World & Players ESP", 0, 0, 0.5, -5)
-	local visRight = createCard(visualPage, "Chams, FOV & Camera Zoom", 0.5, 5, 0.5, -5)
+	local visRight = createCard(visualPage, "Chams, Hat & FOV", 0.5, 5, 0.5, -5)
 
-	addMidnightCheckbox(visLeft, "Survivors ESP", 36, "SurvivorsESP", "SurvColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Repairing Color", 60, "RepairHighlight", "RepairColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Killer ESP", 84, "KillerESP", "KillColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Generators ESP", 108, "GeneratorsESP", "GenColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Exit / Hatch / Vault", 132, "MapObjectsESP", "MapObjColorIdx", nil)
-	addMidnightCheckbox(visLeft, "Blood / Scratch ESP", 156, "BloodScratchESP", "BloodColorIdx", nil)
-	addMidnightCheckbox(visLeft, "2D Box ESP", 180, "BoxESP", nil, updateOverlayBoxes)
-	addMidnightCheckbox(visLeft, "Script Users Hat", 204, "ScriptUsersHat", "HatColorIdx", updateScriptUserHats)
-	addMidnightCheckbox(visLeft, "Show Self Hat", 228, "ShowSelfHat", nil, updateScriptUserHats)
+	addMidnightCheckbox(visLeft, "Survivors ESP", 38, "SurvivorsESP", "SurvColorIdx", nil)
+	addMidnightCheckbox(visLeft, "Repairing Color", 64, "RepairHighlight", "RepairColorIdx", nil)
+	addMidnightCheckbox(visLeft, "Killer ESP", 90, "KillerESP", "KillColorIdx", nil)
+	addMidnightCheckbox(visLeft, "Generators ESP", 116, "GeneratorsESP", "GenColorIdx", nil)
+	addMidnightCheckbox(visLeft, "Exit / Hatch / Vault", 142, "MapObjectsESP", "MapObjColorIdx", nil)
+	addMidnightCheckbox(visLeft, "Blood / Scratch ESP", 168, "BloodScratchESP", "BloodColorIdx", nil)
+	addMidnightCheckbox(visLeft, "2D Box ESP", 194, "BoxESP", nil, updateOverlayBoxes)
 
 	local rescanBtn = Instance.new("TextButton")
-	rescanBtn.Size = UDim2.new(1, -24, 0, 26)
-	rescanBtn.Position = UDim2.fromOffset(12, 316)
+	rescanBtn.Size = UDim2.new(1, -24, 0, 28)
+	rescanBtn.Position = UDim2.fromOffset(12, 232)
 	rescanBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
 	rescanBtn.BorderSizePixel = 0
 	rescanBtn.Text = "↻  Rescan Map Objects"
@@ -4133,50 +3843,37 @@ local function createMenu()
 	addCorner(rescanBtn, 5)
 	addStroke(rescanBtn, Color3.fromRGB(45, 135, 255), 1, 0.45)
 	rescanBtn.MouseEnter:Connect(function()
-		setCursorOnRow(rescanBtn, 316, visLeft)
+		setCursorOnRow(rescanBtn, 232, visLeft)
 	end)
 	rescanBtn.MouseButton1Click:Connect(function()
-		setCursorOnRow(rescanBtn, 316, visLeft)
+		setCursorOnRow(rescanBtn, 232, visLeft)
 		updateWorldESP(true)
 		refreshAllVisuals()
 	end)
 
-	addChamsModeSelector(visRight, 34)
-	addMidnightSlider(visRight, "Chams Alpha", 62, 0.1, 0.95, "FillAlpha", 2, refreshAllVisuals)
-
-	addMidnightCheckbox(visRight, "Custom FOV", 96, "CustomFOV", nil, function()
-		updateCameraFOVAndZoom()
+	addMidnightCheckbox(visRight, "Script Users Hat", 36, "ScriptUsersHat", "HatColorIdx", updateScriptUserHats)
+	addMidnightCheckbox(visRight, "Show Self Hat", 60, "ShowSelfHat", nil, updateScriptUserHats)
+	addChamsModeSelector(visRight, 86)
+	addMidnightSlider(visRight, "Chams Alpha", 114, 0.1, 0.95, "FillAlpha", 2, refreshAllVisuals)
+	addMidnightCheckbox(visRight, "Custom FOV", 150, "CustomFOV", nil, function()
+		updateCameraFOV()
 		refreshAllVisuals()
 	end)
-	addMidnightSlider(visRight, "FOV Value", 120, 40, 120, "CameraFOV", 0, function()
-		updateCameraFOVAndZoom()
+	addMidnightSlider(visRight, "FOV Value", 174, 40, 120, "CameraFOV", 0, function()
+		updateCameraFOV()
 		refreshAllVisuals()
 	end)
-
-	addMidnightCheckbox(visRight, "Camera Zoom Out", 154, "CameraZoom", nil, function()
-		updateCameraFOVAndZoom()
-		refreshAllVisuals()
-	end)
-	addMidnightSlider(visRight, "Zoom Dist", 178, 5.0, 45.0, "CameraZoomDist", 1, function()
-		updateCameraFOVAndZoom()
-		refreshAllVisuals()
-	end)
-
-	addMidnightCheckbox(visRight, "Bind list", 214, "ShowBinds", nil, nil)
-	addMidnightCheckbox(visRight, "FPS Boost", 238, "FPSBoost", nil, setFPSBoost)
+	addMidnightCheckbox(visRight, "Bind list", 210, "ShowBinds", nil, nil)
+	addMidnightCheckbox(visRight, "FPS Boost", 234, "FPSBoost", nil, setFPSBoost)
 
 	-- Вкладка 2: Survivor
-	local survLeft = createCard(survPage, "Arc SkillCheck, Gen & Heal", 0, 0, 0.5, -5)
+	local survLeft = createCard(survPage, "Gen & Heal", 0, 0, 0.5, -5)
 	local survRight = createCard(survPage, "Look Alert, AntiHit & TP", 0.5, 5, 0.5, -5)
 
-	addMidnightCheckbox(survLeft, "Auto SkillCheck", 34, "AutoSkillCheck", nil, nil)
-	addSkillKeySelector(survLeft, 58)
-	addMidnightSlider(survLeft, "Arc Lead (deg)", 86, 0, 18, "SkillLeadDeg", 0, nil)
-	addMidnightSlider(survLeft, "Arc Tol (deg)", 118, 8, 28, "SkillHitWindow", 0, nil)
-	addMidnightSlider(survLeft, "Hit Delay (ms)", 150, 0, 180, "SkillHitDelayMs", 0, nil)
-	addMidnightCheckbox(survLeft, "Smart Auto Repair", 184, "SmartRepair", nil, nil)
-	addMidnightCheckbox(survLeft, "Auto-Heal", 208, "AutoHeal", nil, nil)
-	addMidnightSlider(survLeft, "Terror Pause", 232, 10, 32, "SmartRepairPauseDist", 0, nil)
+	addMidnightCheckbox(survLeft, "Smart Auto Repair", 42, "SmartRepair", nil, nil)
+	addMidnightCheckbox(survLeft, "Auto-Heal", 72, "AutoHeal", nil, nil)
+	addMidnightSlider(survLeft, "Heal Radius", 106, 4, 16, "HealRadius", 1, nil)
+	addMidnightSlider(survLeft, "Terror Pause", 144, 10, 32, "SmartRepairPauseDist", 0, nil)
 
 	addMidnightCheckbox(survRight, "Look Spotted Alert", 36, "SpottedAlert", nil, updateSpottedAlert)
 	addMidnightSlider(survRight, "Look Cone Dot", 62, 0.30, 0.90, "SpotLookThreshold", 2, nil)
@@ -4415,7 +4112,7 @@ local function createMenu()
 	cfgStat.Size = UDim2.new(1, -24, 0, 34)
 	cfgStat.Position = UDim2.fromOffset(12, 207)
 	cfgStat.BackgroundTransparency = 1
-	cfgStat.Text = "Status: Ready (FOV + Camera Zoom + 1337jr)"
+	cfgStat.Text = "Status: Ready (Cursor + FOV + Safe Swing TP + 1337jr)"
 	cfgStat.TextColor3 = Color3.fromRGB(145, 156, 178)
 	cfgStat.Font = Enum.Font.Gotham
 	cfgStat.TextSize = 10
@@ -4426,14 +4123,13 @@ local function createMenu()
 
 	RefreshCfgListUI()
 
-	addAnyKeyBinder(cfgRight, "AutoHit Bind", 38, "AutoHit")
-	addAnyKeyBinder(cfgRight, "AntiHit Bind", 68, "AntiHit")
-	addAnyKeyBinder(cfgRight, "SkillCheck Bind", 98, "AutoSkillCheck")
-	addAnyKeyBinder(cfgRight, "Panic Unload", 128, "PanicUnload")
+	addAnyKeyBinder(cfgRight, "AutoHit Bind", 42, "AutoHit")
+	addAnyKeyBinder(cfgRight, "AntiHit Bind", 76, "AntiHit")
+	addAnyKeyBinder(cfgRight, "Panic Unload", 110, "PanicUnload")
 
 	local checkUpdateBtn = Instance.new("TextButton")
 	checkUpdateBtn.Size = UDim2.new(1, -24, 0, 26)
-	checkUpdateBtn.Position = UDim2.fromOffset(12, 162)
+	checkUpdateBtn.Position = UDim2.fromOffset(12, 154)
 	checkUpdateBtn.BackgroundColor3 = Color3.fromRGB(28, 33, 44)
 	checkUpdateBtn.BorderSizePixel = 0
 	checkUpdateBtn.Text = "☁  CHECK UPDATE (1337)"
@@ -4444,10 +4140,10 @@ local function createMenu()
 	addCorner(checkUpdateBtn, 5)
 	addStroke(checkUpdateBtn, Color3.fromRGB(45, 135, 255), 1, 0.35)
 	checkUpdateBtn.MouseEnter:Connect(function()
-		setCursorOnRow(checkUpdateBtn, 162, cfgRight)
+		setCursorOnRow(checkUpdateBtn, 154, cfgRight)
 	end)
 	checkUpdateBtn.MouseButton1Click:Connect(function()
-		setCursorOnRow(checkUpdateBtn, 162, cfgRight)
+		setCursorOnRow(checkUpdateBtn, 154, cfgRight)
 		task.spawn(function()
 			checkGitHubUpdate()
 		end)
@@ -4455,7 +4151,7 @@ local function createMenu()
 
 	local unloadBtn = Instance.new("TextButton")
 	unloadBtn.Size = UDim2.new(1, -24, 0, 28)
-	unloadBtn.Position = UDim2.fromOffset(12, 194)
+	unloadBtn.Position = UDim2.fromOffset(12, 188)
 	unloadBtn.BackgroundColor3 = Color3.fromRGB(175, 48, 58)
 	unloadBtn.BorderSizePixel = 0
 	unloadBtn.Text = "✖  UNLOAD SCRIPT"
@@ -4465,7 +4161,7 @@ local function createMenu()
 	unloadBtn.Parent = cfgRight
 	addCorner(unloadBtn, 5)
 	unloadBtn.MouseEnter:Connect(function()
-		setCursorOnRow(unloadBtn, 194, cfgRight)
+		setCursorOnRow(unloadBtn, 188, cfgRight)
 	end)
 	unloadBtn.MouseButton1Click:Connect(unloadScript)
 
@@ -4517,8 +4213,13 @@ trackConn(UserInputService.InputChanged:Connect(function(inp)
 	if not ScriptAlive then
 		return
 	end
-	if CamSmoothState.Active and inp.UserInputType == Enum.UserInputType.MouseMovement and inp.Delta.Magnitude > 0.35 then
-		stopSmoothCameraLookAt()
+	if inp.UserInputType == Enum.UserInputType.MouseMovement then
+		if CursorState.Active then
+			updateCustomCursorPos()
+		end
+		if CamSmoothState.Active and inp.Delta.Magnitude > 0.35 then
+			stopSmoothCameraLookAt()
+		end
 	end
 end))
 
@@ -4556,10 +4257,6 @@ trackConn(UserInputService.InputBegan:Connect(function(inp, gp)
 		State.AntiHit = not State.AntiHit
 		pcall(refreshAllVisuals)
 		if SyncAllUI then SyncAllUI() end
-	elseif inp.KeyCode == Binds.AutoSkillCheck then
-		State.AutoSkillCheck = not State.AutoSkillCheck
-		pcall(refreshAllVisuals)
-		if SyncAllUI then SyncAllUI() end
 	end
 end))
 
@@ -4567,8 +4264,17 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	if not ScriptAlive then
 		return
 	end
-	if State.CustomFOV or State.CameraZoom then
-		pcall(updateCameraFOVAndZoom, dt)
+	if CursorState.Active then
+		pcall(function()
+			UserInputService.MouseIconEnabled = true
+			if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+			end
+		end)
+		pcall(updateCustomCursorPos)
+	end
+	if State.CustomFOV then
+		pcall(updateCameraFOV, dt)
 	end
 	if State.BoxESP then
 		pcall(updateOverlayBoxes)
@@ -4605,9 +4311,6 @@ task.spawn(function()
 	while ScriptAlive do
 		task.wait(0.03)
 		tickIdx += 1
-		if State.AutoSkillCheck then
-			pcall(tickAutoSkillCheck)
-		end
 		if State.AntiHit then
 			pcall(tickAntiHit)
 		end
@@ -4621,6 +4324,8 @@ task.spawn(function()
 			end
 			if not MenuGui or not MenuGui.Parent then
 				pcall(createMenu)
+			else
+				pcall(syncMenuVisibilityAndCursor)
 			end
 			if State.SpottedAlert then
 				pcall(updateSpottedAlert)
