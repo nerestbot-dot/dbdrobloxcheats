@@ -1,4 +1,4 @@
--- Район насилия / Violence District: RafSimmonsTeam Full Edition (Safe Away Swing TP + Strict Killer Look-Check Alert + Auto-Heal + Smooth Cam Swing TP + Midnight/Neverlose Config System + Remote/Tool/Input AutoHit + Accurate Distance + Script User Hat System + Fixed 2D Box ESP + Persistent Binds + Custom FOV + Menu Cursor Fix + loading 1337jr + GitHub 1337 Updater)
+-- Район насилия / Violence District: RafSimmonsTeam Full Edition (One-Shot Delayed Swing TP + Auto-Reset + Strict Killer Look-Check Alert + Auto-Heal + Smooth Cam Swing TP + Midnight/Neverlose Config System + Remote/Tool/Input AutoHit + Accurate Distance + Script User Hat System + Fixed 2D Box ESP + Persistent Binds + Custom FOV + Menu Cursor Fix + loading 1337jr + GitHub 1337 Updater)
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
@@ -212,6 +212,8 @@ local Config = {
 	AntiHitRadius = 17,
 	DodgeStep = 8.5,
 	SwingTpDist = 8.5,
+	SwingTpDelay = 1.5,
+	SwingTpResetAfter = 4.5,
 	AntiHitCooldown = 0.24,
 
 	AutoHitModeIdx = 1,
@@ -232,7 +234,7 @@ local Config = {
 }
 
 local GitHubUpdater = {
-	Version = "1.5.5",
+	Version = "1.5.6",
 	ScriptUrl = "https://raw.githubusercontent.com/nerestbot-dot/dbdrobloxcheats/main/1337",
 	Checking = false,
 }
@@ -281,7 +283,8 @@ local MemoryConfigs = {
 			FillAlpha = 0.62, CameraFOV = 85,
 			SpotAlertRadius = 52, SpotLookThreshold = 0.64,
 			SmartRepairPauseDist = 18, HealRadius = 8.5,
-			AntiHitRadius = 17, DodgeStep = 8.5, SwingTpDist = 8.5, AntiHitCooldown = 0.24,
+			AntiHitRadius = 17, DodgeStep = 8.5, SwingTpDist = 8.5,
+			SwingTpDelay = 1.5, SwingTpResetAfter = 4.5, AntiHitCooldown = 0.24,
 			AutoHitRadius = 11.5, AutoHitLeadMs = 165, AutoHitCooldown = 0.50, PickupRadius = 9,
 			SurvColorIdx = 1, KillColorIdx = 2, GenColorIdx = 3, MapObjColorIdx = 7,
 			BloodColorIdx = 5, RepairColorIdx = 4, HatColorIdx = 4, HitRemoteName = "",
@@ -304,7 +307,8 @@ local MemoryConfigs = {
 			FillAlpha = 0.55, CameraFOV = 95,
 			SpotAlertRadius = 60, SpotLookThreshold = 0.58,
 			SmartRepairPauseDist = 14, HealRadius = 9.5,
-			AntiHitRadius = 19, DodgeStep = 9.5, SwingTpDist = 9.5, AntiHitCooldown = 0.20,
+			AntiHitRadius = 19, DodgeStep = 9.5, SwingTpDist = 9.5,
+			SwingTpDelay = 1.5, SwingTpResetAfter = 4.5, AntiHitCooldown = 0.20,
 			AutoHitRadius = 13.0, AutoHitLeadMs = 180, AutoHitCooldown = 0.40, PickupRadius = 10,
 			SurvColorIdx = 1, KillColorIdx = 2, GenColorIdx = 3, MapObjColorIdx = 7,
 			BloodColorIdx = 5, RepairColorIdx = 4, HatColorIdx = 4, HitRemoteName = "",
@@ -345,6 +349,14 @@ local isHoldingRepair = false
 local isHoldingHeal = false
 local pulsePhase = 0
 local lastStrafeSide = 1
+
+local SwingTpTracker = {
+	ArmedForKiller = nil,
+	TriggeredForKiller = nil,
+	PendingTimer = nil,
+	Token = 0,
+	ResetToken = 0,
+}
 
 local CamSmoothState = {
 	Active = false,
@@ -422,7 +434,7 @@ local function ensureCustomCursorGui()
 end
 
 local function updateCustomCursorPos()
-	if not CursorState.Active or not ScriptAlive then
+	if not ScriptAlive or not CursorState.Active or not MainWindow or not MainWindow.Visible then
 		if CursorState.Pointer then
 			CursorState.Pointer.Visible = false
 		end
@@ -440,11 +452,9 @@ local function updateCustomCursorPos()
 end
 
 local function setMenuCursorState(shouldShow)
-	if not ScriptAlive then
-		shouldShow = false
-	end
+	local canShow = ScriptAlive and shouldShow and MainWindow ~= nil and MainWindow.Parent ~= nil and MainWindow.Visible == true
 
-	if shouldShow then
+	if canShow then
 		if not CursorState.Active then
 			pcall(function()
 				CursorState.SavedMouseIconEnabled = UserInputService.MouseIconEnabled
@@ -467,28 +477,28 @@ local function setMenuCursorState(shouldShow)
 
 		updateCustomCursorPos()
 	else
-		if CursorState.Active then
-			local prevIcon = CursorState.SavedMouseIconEnabled
-			local prevBehavior = CursorState.SavedMouseBehavior
-			CursorState.Active = false
-			CursorState.SavedMouseIconEnabled = nil
-			CursorState.SavedMouseBehavior = nil
+		local prevIcon = CursorState.SavedMouseIconEnabled
+		local prevBehavior = CursorState.SavedMouseBehavior
+		CursorState.Active = false
+		CursorState.SavedMouseIconEnabled = nil
+		CursorState.SavedMouseBehavior = nil
 
-			if CursorState.Pointer then
-				CursorState.Pointer.Visible = false
-			end
-
+		if CursorState.Pointer then
 			pcall(function()
-				if prevIcon ~= nil then
-					UserInputService.MouseIconEnabled = prevIcon
-				end
-				if prevBehavior ~= nil then
-					UserInputService.MouseBehavior = prevBehavior
-				end
+				CursorState.Pointer.Visible = false
 			end)
-		elseif CursorState.Pointer then
-			CursorState.Pointer.Visible = false
 		end
+
+		pcall(function()
+			if prevIcon ~= nil then
+				UserInputService.MouseIconEnabled = prevIcon
+			else
+				UserInputService.MouseIconEnabled = false
+			end
+			if prevBehavior ~= nil then
+				UserInputService.MouseBehavior = prevBehavior
+			end
+		end)
 	end
 end
 
@@ -726,7 +736,7 @@ local function isKillerPlayer(plr)
 	return false
 end
 
--- Система игроков скрипта и 3D-шляпа со скриптом (не перекрывает обзор маньяку и камере)
+-- Система игроков скрипта и 3D-шляпа со скриптом
 local function announceScriptPresence()
 	pcall(function()
 		LocalPlayer:SetAttribute("RafSimmonsTeam_1337jr", os.clock())
@@ -1931,65 +1941,56 @@ local function tickAutoHeal()
 	end
 end
 
--- Anti Hit (Smart Dash + Strafe + Safe Away Swing TP + Smooth Camera)
-local function isKillerSwinging(killerChar, killerRoot, myPos)
-	if not killerChar or not killerRoot then
-		return false
-	end
+-- Anti Hit (Smart Dash + Strafe + One-Shot Delayed Swing TP с автосбросом + Smooth Camera)
+local function cancelSwingTpTimer()
+	SwingTpTracker.Token += 1
+	SwingTpTracker.PendingTimer = nil
+end
 
-	for _, flagName in ipairs({ "IsAttacking", "Attacking", "Swinging", "Lunging", "InAttack" }) do
-		local f = killerChar:FindFirstChild(flagName)
-		if f and f:IsA("BoolValue") and f.Value == true then
-			return true
+local function cancelSwingTpResetTimer()
+	SwingTpTracker.ResetToken += 1
+end
+
+local function resetSwingTpCycle()
+	cancelSwingTpTimer()
+	cancelSwingTpResetTimer()
+	SwingTpTracker.ArmedForKiller = nil
+	SwingTpTracker.TriggeredForKiller = nil
+end
+
+local function scheduleSwingTpReset(killerPlr, resetDelaySec)
+	cancelSwingTpResetTimer()
+	SwingTpTracker.ResetToken += 1
+	local myResetToken = SwingTpTracker.ResetToken
+	local waitSec = math.max(0.5, resetDelaySec or 4.5)
+
+	task.delay(waitSec, function()
+		if not ScriptAlive then
+			return
 		end
-	end
-
-	local kHum = killerChar:FindFirstChildOfClass("Humanoid")
-	local animator = kHum and kHum:FindFirstChildOfClass("Animator")
-	local tracks = nil
-	if animator then
-		pcall(function()
-			tracks = animator:GetPlayingAnimationTracks()
-		end)
-	elseif kHum then
-		pcall(function()
-			tracks = kHum:GetPlayingAnimationTracks()
-		end)
-	end
-
-	if tracks then
-		for _, tr in ipairs(tracks) do
-			if tr and tr.IsPlaying then
-				local animName = tr.Animation and tr.Animation.Name or tr.Name or ""
-				if matchesKeywords(animName, Config.SwingKeywords) then
-					return true
-				end
-				if (tr.Priority == Enum.AnimationPriority.Action or tr.Priority == Enum.AnimationPriority.Action2 or tr.Priority == Enum.AnimationPriority.Action3 or tr.Priority == Enum.AnimationPriority.Action4)
-					and tr.TimePosition < 0.48
-					and tr.Speed > 0.65
-				then
-					return true
-				end
-			end
+		if SwingTpTracker.ResetToken ~= myResetToken then
+			return
 		end
-	end
-
-	local toMe = myPos - killerRoot.Position
-	local dist = toMe.Magnitude
-	if dist <= 12.0 then
-		local flatToMe = Vector3.new(toMe.X, 0, toMe.Z)
-		local lookFlat = getKillerLookFlat(killerChar, killerRoot)
-		local velFlat = Vector3.new(killerRoot.AssemblyLinearVelocity.X, 0, killerRoot.AssemblyLinearVelocity.Z)
-		if flatToMe.Magnitude > 0.05 and lookFlat.Magnitude > 0.05 then
-			local facing = flatToMe.Unit:Dot(lookFlat.Unit) > 0.50
-			local lunging = velFlat.Magnitude >= 16 and flatToMe.Unit:Dot(velFlat.Unit) > 0.50
-			if facing and (lunging or dist <= 8.2) then
-				return true
-			end
+		if SwingTpTracker.TriggeredForKiller == killerPlr then
+			SwingTpTracker.TriggeredForKiller = nil
 		end
-	end
+		if SwingTpTracker.ArmedForKiller == killerPlr then
+			SwingTpTracker.ArmedForKiller = nil
+		end
+	end)
+end
 
-	return false
+local function isKillerInTpRange(plr, myPos, radius)
+	if not plr or plr == LocalPlayer or not isKillerPlayer(plr) or not plr.Character then
+		return false, nil, nil
+	end
+	local kRoot = plr.Character:FindFirstChild("HumanoidRootPart")
+	local kHum = plr.Character:FindFirstChildOfClass("Humanoid")
+	if not kRoot or (kHum and kHum.Health <= 0) then
+		return false, nil, nil
+	end
+	local dist = (kRoot.Position - myPos).Magnitude
+	return dist <= radius, kRoot, plr.Character
 end
 
 local function findThreatKiller(myPos)
@@ -2107,15 +2108,10 @@ local function findSafeSwingTpTarget(char, hum, root, kRoot, candidates, targetS
 	return bestCFrame, bestDist
 end
 
-local function tickAntiHit()
-	if not State.AntiHit then
+local function executeOneShotSwingTp(targetKiller)
+	if not ScriptAlive or not State.AntiHit then
 		return
 	end
-	local now = os.clock()
-	if now - lastDodge < Config.AntiHitCooldown then
-		return
-	end
-
 	local char = LocalPlayer.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -2123,17 +2119,126 @@ local function tickAntiHit()
 		return
 	end
 
-	local kRoot, kChar = findThreatKiller(root.Position)
-	if not kRoot then
+	local inRange, kRoot, kChar = isKillerInTpRange(targetKiller, root.Position, Config.AntiHitRadius + 1.5)
+	if not inRange or not kRoot then
+		return
+	end
+
+	local killerLookDir = getKillerLookFlat(kChar, kRoot)
+	local awayFlat = Vector3.new(root.Position.X - kRoot.Position.X, 0, root.Position.Z - kRoot.Position.Z)
+	if awayFlat.Magnitude < 0.05 then
+		awayFlat = killerLookDir
+	end
+
+	local awayDir = awayFlat.Unit
+	local leftDir = Vector3.new(-awayDir.Z, 0, awayDir.X)
+	local rightDir = Vector3.new(awayDir.Z, 0, -awayDir.X)
+
+	lastStrafeSide = -lastStrafeSide
+	local primarySide = (lastStrafeSide > 0) and leftDir or rightDir
+	local secondarySide = (lastStrafeSide > 0) and rightDir or leftDir
+
+	local targetStep = Config.SwingTpDist
+	local candidates = {
+		(primarySide * 0.78 + awayDir * 0.62).Unit,
+		(secondarySide * 0.78 + awayDir * 0.62).Unit,
+		awayDir,
+		primarySide,
+		secondarySide,
+	}
+
+	local tpCf, actualDist = findSafeSwingTpTarget(char, hum, root, kRoot, candidates, targetStep)
+	if tpCf then
+		lastDodge = os.clock()
+		releaseRepairKey()
+		releaseHealKey()
+		pcall(function()
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			root.CFrame = tpCf
+			hum:ChangeState(Enum.HumanoidStateType.Running)
+		end)
+		startSmoothCameraLookAt(kRoot, 0.24)
+		scheduleSwingTpReset(targetKiller, Config.SwingTpResetAfter or 4.5)
+		setCfgStatus(string.format("Swing TP [1x / %.1fs -> %.1fs] [%.1fm]", Config.SwingTpDelay or 1.5, Config.SwingTpResetAfter or 4.5, actualDist))
+	end
+end
+
+local function tickAntiHit()
+	if not State.AntiHit then
+		resetSwingTpCycle()
+		return
+	end
+
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not char or not hum or hum.Health <= 0 or not root then
+		resetSwingTpCycle()
 		return
 	end
 
 	local mode = AntiHitModes[Config.AntiHitModeIdx] or "Swing TP"
 
 	if mode == "Swing TP" then
-		if not isKillerSwinging(kChar, kRoot, root.Position) then
+		local closestKiller = nil
+		local closestDist = math.huge
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local inRange, kRoot = isKillerInTpRange(plr, root.Position, Config.AntiHitRadius)
+			if inRange and kRoot then
+				local d = (kRoot.Position - root.Position).Magnitude
+				if d < closestDist then
+					closestDist = d
+					closestKiller = plr
+				end
+			end
+		end
+
+		if not closestKiller then
+			resetSwingTpCycle()
 			return
 		end
+
+		if SwingTpTracker.TriggeredForKiller == closestKiller then
+			return
+		end
+
+		if SwingTpTracker.ArmedForKiller ~= closestKiller then
+			cancelSwingTpTimer()
+			SwingTpTracker.ArmedForKiller = closestKiller
+			SwingTpTracker.Token += 1
+			local myToken = SwingTpTracker.Token
+			local delaySec = Config.SwingTpDelay or 1.5
+
+			task.delay(delaySec, function()
+				if not ScriptAlive or not State.AntiHit then
+					return
+				end
+				if SwingTpTracker.Token ~= myToken or SwingTpTracker.ArmedForKiller ~= closestKiller then
+					return
+				end
+				if SwingTpTracker.TriggeredForKiller == closestKiller then
+					return
+				end
+
+				SwingTpTracker.TriggeredForKiller = closestKiller
+				executeOneShotSwingTp(closestKiller)
+			end)
+		end
+		return
+	end
+
+	resetSwingTpCycle()
+
+	local now = os.clock()
+	if now - lastDodge < Config.AntiHitCooldown then
+		return
+	end
+
+	local kRoot, kChar = findThreatKiller(root.Position)
+	if not kRoot then
+		return
 	end
 
 	local killerLookDir = getKillerLookFlat(kChar, kRoot)
@@ -2152,16 +2257,7 @@ local function tickAntiHit()
 
 	local candidates
 	local targetStep
-	if mode == "Swing TP" then
-		targetStep = Config.SwingTpDist
-		candidates = {
-			(primarySide * 0.78 + awayDir * 0.62).Unit,
-			(secondarySide * 0.78 + awayDir * 0.62).Unit,
-			awayDir,
-			primarySide,
-			secondarySide,
-		}
-	elseif mode == "Strafe" then
+	if mode == "Strafe" then
 		targetStep = Config.DodgeStep
 		candidates = {
 			primarySide,
@@ -2179,24 +2275,6 @@ local function tickAntiHit()
 			secondarySide,
 			awayDir,
 		}
-	end
-
-	if mode == "Swing TP" then
-		local tpCf, actualDist = findSafeSwingTpTarget(char, hum, root, kRoot, candidates, targetStep)
-		if tpCf then
-			lastDodge = now
-			releaseRepairKey()
-			releaseHealKey()
-			pcall(function()
-				root.AssemblyLinearVelocity = Vector3.zero
-				root.AssemblyAngularVelocity = Vector3.zero
-				root.CFrame = tpCf
-				hum:ChangeState(Enum.HumanoidStateType.Running)
-			end)
-			startSmoothCameraLookAt(kRoot, 0.24)
-			setCfgStatus(string.format("Swing TP [Safe Away] [%.1fm]", actualDist))
-		end
-		return
 	end
 
 	local chosenDir = nil
@@ -2673,6 +2751,7 @@ local function unloadScript()
 	end
 	ScriptAlive = false
 	wasSpotted = false
+	resetSwingTpCycle()
 	setMenuCursorState(false)
 	stopSmoothCameraLookAt()
 	restoreCameraBaseline()
@@ -2838,7 +2917,8 @@ local function buildConfigPayload()
 		"ChamsModeIdx", "FillAlpha",
 		"CameraFOV",
 		"SpotAlertRadius", "SpotLookThreshold",
-		"AntiHitModeIdx", "AntiHitRadius", "DodgeStep", "SwingTpDist", "AntiHitCooldown",
+		"AntiHitModeIdx", "AntiHitRadius", "DodgeStep", "SwingTpDist",
+		"SwingTpDelay", "SwingTpResetAfter", "AntiHitCooldown",
 		"AutoHitModeIdx", "HitRemoteName", "EquipHitTool", "AutoHitRadius",
 		"AutoHitCooldown", "AutoHitLeadMs", "UseMouseAttack",
 		"SmartRepairPauseDist", "HealRadius", "PickupRadius",
@@ -3654,6 +3734,7 @@ local function createMenu()
 		modeBtn.MouseButton1Click:Connect(function()
 			setCursorOnRow(row, y, card)
 			Config.AntiHitModeIdx = (Config.AntiHitModeIdx % #AntiHitModes) + 1
+			resetSwingTpCycle()
 			syncAntiHitMode()
 			refreshAllVisuals()
 		end)
@@ -3878,10 +3959,14 @@ local function createMenu()
 	addMidnightCheckbox(survRight, "Look Spotted Alert", 36, "SpottedAlert", nil, updateSpottedAlert)
 	addMidnightSlider(survRight, "Look Cone Dot", 62, 0.30, 0.90, "SpotLookThreshold", 2, nil)
 	addMidnightSlider(survRight, "Spot Radius", 96, 18, 95, "SpotAlertRadius", 0, nil)
-	addMidnightCheckbox(survRight, "Anti Hit", 132, "AntiHit", nil, nil)
+	addMidnightCheckbox(survRight, "Anti Hit", 132, "AntiHit", nil, function(on)
+		if not on then
+			resetSwingTpCycle()
+		end
+	end)
 	addAntiHitModeSelector(survRight, 158)
 	addMidnightSlider(survRight, "Swing TP Dist", 188, 4.0, 14.0, "SwingTpDist", 1, nil)
-	addMidnightSlider(survRight, "Dodge Cooldown", 222, 0.12, 0.60, "AntiHitCooldown", 2, nil)
+	addMidnightSlider(survRight, "TP Reset (sec)", 222, 1.5, 10.0, "SwingTpResetAfter", 1, nil)
 
 	-- Вкладка 3: Killer
 	local killLeft = createCard(killerPage, "Smart Killer Auto Hit", 0, 0, 0.5, -5)
@@ -4112,7 +4197,7 @@ local function createMenu()
 	cfgStat.Size = UDim2.new(1, -24, 0, 34)
 	cfgStat.Position = UDim2.fromOffset(12, 207)
 	cfgStat.BackgroundTransparency = 1
-	cfgStat.Text = "Status: Ready (Cursor + FOV + Safe Swing TP + 1337jr)"
+	cfgStat.Text = "Status: Ready (Cursor + FOV + Delayed Swing TP + 1337jr)"
 	cfgStat.TextColor3 = Color3.fromRGB(145, 156, 178)
 	cfgStat.Font = Enum.Font.Gotham
 	cfgStat.TextSize = 10
@@ -4182,6 +4267,7 @@ local function hookPlayer(plr)
 		if ScriptAlive then
 			announceScriptPresence()
 			if plr == LocalPlayer then
+				resetSwingTpCycle()
 				findHitRemote(LocalPlayer.Character, true)
 			end
 			pcall(refreshAllVisuals)
@@ -4195,6 +4281,9 @@ end
 
 trackConn(Players.PlayerAdded:Connect(hookPlayer))
 trackConn(Players.PlayerRemoving:Connect(function(plr)
+	if SwingTpTracker.ArmedForKiller == plr or SwingTpTracker.TriggeredForKiller == plr then
+		resetSwingTpCycle()
+	end
 	if ScriptUserHats[plr] then
 		clearHatEntry(ScriptUserHats[plr])
 		ScriptUserHats[plr] = nil
@@ -4214,7 +4303,7 @@ trackConn(UserInputService.InputChanged:Connect(function(inp)
 		return
 	end
 	if inp.UserInputType == Enum.UserInputType.MouseMovement then
-		if CursorState.Active then
+		if CursorState.Active and MainWindow and MainWindow.Visible then
 			updateCustomCursorPos()
 		end
 		if CamSmoothState.Active and inp.Delta.Magnitude > 0.35 then
@@ -4255,6 +4344,9 @@ trackConn(UserInputService.InputBegan:Connect(function(inp, gp)
 		if SyncAllUI then SyncAllUI() end
 	elseif inp.KeyCode == Binds.AntiHit then
 		State.AntiHit = not State.AntiHit
+		if not State.AntiHit then
+			resetSwingTpCycle()
+		end
 		pcall(refreshAllVisuals)
 		if SyncAllUI then SyncAllUI() end
 	end
@@ -4264,14 +4356,21 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	if not ScriptAlive then
 		return
 	end
-	if CursorState.Active then
-		pcall(function()
-			UserInputService.MouseIconEnabled = true
-			if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
-				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-			end
-		end)
-		pcall(updateCustomCursorPos)
+	local menuOpen = MainWindow ~= nil and MainWindow.Parent ~= nil and MainWindow.Visible == true
+	if menuOpen then
+		if not CursorState.Active then
+			setMenuCursorState(true)
+		else
+			pcall(function()
+				UserInputService.MouseIconEnabled = true
+				if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+					UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+				end
+			end)
+			pcall(updateCustomCursorPos)
+		end
+	elseif CursorState.Active or (CursorState.Pointer and CursorState.Pointer.Visible) then
+		setMenuCursorState(false)
 	end
 	if State.CustomFOV then
 		pcall(updateCameraFOV, dt)
